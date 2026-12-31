@@ -23,7 +23,7 @@
         if (t === 'dark' || t === 'light') {
           document.documentElement.dataset.theme = t;
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute('content', t === 'dark' ? '#111110' : '#FE5E2A');
+          if (m) m.setAttribute('content', t === 'dark' ? '#0C0C0B' : '#FE5E2A');
         }
         var raw = localStorage.getItem('citeslip:settings');
         if (raw) {

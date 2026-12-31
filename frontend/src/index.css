@@ -65,29 +65,29 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --sun: #FE5E2A;
-  --sun-soft: rgba(254, 94, 42, 0.24);
+  --sun-soft: rgba(254, 94, 42, 0.2);
   --sun-deep: #E04714;
 
-  --canvas: #111110;
-  --paper: #191917;
-  --elevated: #232220;
-  --ink: #F5F4F0;
-  --ink2: #D8D6CF;
-  --secondary: #A6A49C;
-  --muted: #7C7A72;
-  --line: #2F2E2B;
+  --canvas: #0C0C0B;
+  --paper: #141413;
+  --elevated: #1E1E1C;
+  --ink: #F2F1EC;
+  --ink2: #D4D2CB;
+  --secondary: #A19F97;
+  --muted: #706E67;
+  --line: #292825;
 
-  --mist-blue: #232220;
-  --soft-peach: #331B14;
-  --warm-sand: #27231C;
-  --fog-green: #1B2C22;
+  --mist-blue: #1B1B19;
+  --soft-peach: rgba(254, 94, 42, 0.14);
+  --warm-sand: #211D18;
+  --fog-green: #13251B;
 
   --ok: #4ADE80;
-  --ok-bg: #172B1F;
+  --ok-bg: #13261B;
   --del: #FF7A6B;
-  --del-bg: #361C19;
+  --del-bg: #311715;
 
-  --backdrop: rgba(0, 0, 0, 0.65);
+  --backdrop: rgba(0, 0, 0, 0.72);
   --dust: #FE5E2A;
 }
 
@@ -133,8 +133,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 }
 [data-theme="dark"] .grid-lines {
   background-image:
-    linear-gradient(to right, rgba(254, 94, 42, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(254, 94, 42, 0.12) 1px, transparent 1px);
+    linear-gradient(to right, rgba(254, 94, 42, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(254, 94, 42, 0.085) 1px, transparent 1px);
 }
 
 /* Punchy Signal Yellow masthead (Vuelta) */
@@ -3408,4 +3408,163 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   .tour-spotlight,
   .tour-card,
   .tour-dot { transition: none; }
+}
+
+/* Refined obsidian dark-theme surfaces & crisp low-glare borders */
+[data-theme="dark"] .rail {
+  background: #10100F;
+}
+[data-theme="dark"] .rail.is-open {
+  border-right-color: #242320;
+}
+[data-theme="dark"] .rail-new-chat {
+  background: var(--elevated);
+  color: var(--ink);
+  border: 1px solid #353430;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+[data-theme="dark"] .rail-new-chat:hover:enabled {
+  background: #282724;
+  border-color: rgba(254, 94, 42, 0.5);
+  color: #FFFFFF;
+}
+[data-theme="dark"] .rail-palette-btn {
+  background: #161614;
+  border-color: #292825;
+}
+[data-theme="dark"] .rail-palette-btn:hover {
+  background: #1C1C1A;
+  border-color: #3B3A36;
+}
+[data-theme="dark"] .rail-empty-upload {
+  background: #141413;
+  border-color: #2E2D29;
+  color: var(--secondary);
+}
+[data-theme="dark"] .rail-empty-upload:hover:enabled {
+  background: rgba(254, 94, 42, 0.08);
+  border-color: rgba(254, 94, 42, 0.5);
+  color: var(--ink);
+}
+[data-theme="dark"] .rail-foot-wrap {
+  border-top-color: #22211E;
+}
+[data-theme="dark"] .slim-source-chip {
+  background: #171715;
+  border: 1px solid #2F2E2A;
+  color: var(--ink2);
+}
+[data-theme="dark"] .slim-source-chip:hover {
+  background: #1F1F1C;
+  border-color: #45433E;
+  color: var(--ink);
+}
+[data-theme="dark"] .slim-source-chip.has-docs {
+  background: var(--sun);
+  border-color: #FF7A4D;
+  color: #111111;
+}
+[data-theme="dark"] .slim-btn,
+[data-theme="dark"] .slim-clear {
+  border-color: #2F2E2A;
+}
+[data-theme="dark"] .welcome-copy mark {
+  background: rgba(254, 94, 42, 0.18);
+  color: #FFB194;
+  border: 1px solid rgba(254, 94, 42, 0.3);
+  padding: 0 6px;
+}
+[data-theme="dark"] .prompt {
+  border: 1px solid #353430;
+  background: #171715;
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+[data-theme="dark"] .prompt.tone-peach {
+  background: rgba(254, 94, 42, 0.13);
+  border-color: rgba(254, 94, 42, 0.36);
+  color: #FFE4DA;
+}
+[data-theme="dark"] .prompt.tone-peach svg {
+  color: #FF8A60;
+}
+[data-theme="dark"] .prompt.tone-mist {
+  background: #1B1B19;
+  border-color: #34332F;
+}
+[data-theme="dark"] .prompt:hover {
+  border-color: rgba(254, 94, 42, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .composer {
+  background: #151514;
+  border: 1px solid #31302C;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+[data-theme="dark"] .composer.is-focused,
+[data-theme="dark"] .composer:focus-within {
+  border-color: rgba(254, 94, 42, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(254, 94, 42, 0.14);
+}
+[data-theme="dark"] .composer-attach,
+[data-theme="dark"] .voice-button {
+  background: #1C1C1A;
+  border: 1px solid #34332F;
+  color: var(--ink2);
+}
+[data-theme="dark"] .composer-attach:hover:enabled,
+[data-theme="dark"] .voice-button:hover:enabled {
+  background: #252421;
+  border-color: #4A4842;
+  color: var(--ink);
+}
+[data-theme="dark"] .keycap-hud {
+  background: #1B1B19;
+  border: 1px solid #2C2B28;
+  color: var(--secondary);
+}
+[data-theme="dark"] .send-button {
+  background: var(--sun);
+  border: 1px solid #FF7A4D;
+  color: #111111;
+}
+[data-theme="dark"] .send-button:hover:enabled {
+  background: #FF7445;
+  border-color: #FF946E;
+}
+[data-theme="dark"] .send-button:disabled {
+  background: #201F1D;
+  border-color: #2E2D29;
+  color: #6B6962;
+}
+[data-theme="dark"] .assistant-card {
+  background: #151514;
+  border-color: #2A2926;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+[data-theme="dark"] .user .message-content {
+  background: #252421;
+  color: var(--ink);
+  border: 1px solid #363530;
+}
+[data-theme="dark"] .assistant-avatar {
+  background: #1A1A18;
+  border-color: #363530;
+}
+[data-theme="dark"] .brand-mark {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme="dark"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #2E2D29;
+  border-radius: 99px;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #43413C;
 }

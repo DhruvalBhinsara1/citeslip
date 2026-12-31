@@ -230,7 +230,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#111110' : '#FE5E2A')
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C0C0B' : '#FE5E2A')
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme)
     } catch {
