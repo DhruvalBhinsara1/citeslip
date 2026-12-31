@@ -1261,7 +1261,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   height: 28px;
   border-radius: 8px;
   background: var(--sun);
-  border: 1.5px solid #111111;
+  border: 1.5px solid #7C2306;
 }
 .rail-icon-btn {
   display: grid;

@@ -2,8 +2,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 
 // Original outlined square-pixel Book mascot for CiteSlip.
 // Uses CiteSlip's soft Groq Orange (#FE5E2A) cover, crisp white page edge,
-// bookmark ribbon, and dark ink outline (#111111).
-const INK = '#111111'
+// bookmark ribbon, and deep espresso-rust outline (#7C2306).
+const INK = '#7C2306'
 const SUN = '#FE5E2A'
 const SUN_SHADE = '#E04714'
 const PAPER = '#FFFFFF'
