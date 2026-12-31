@@ -394,7 +394,13 @@ export default function WorkspaceSidebar({
               Dhruval Bhinsara
             </a>
             <span aria-hidden="true">·</span>
-            <span>SARIV</span>
+            <a
+              href="https://sariv-web.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              SARIV
+            </a>
           </div>
         </footer>
       </aside>

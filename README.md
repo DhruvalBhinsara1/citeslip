@@ -133,6 +133,6 @@ npm --prefix frontend run dev
 
 ## Built by
 
-**Dhruval Bhinsara** · Founder & Lead Engineer at **SARIV**
+**Dhruval Bhinsara** · Founder & Lead Engineer at **[SARIV](https://sariv-web.vercel.app/)**
 
 [Portfolio](https://dhruvalbhinsara.vercel.app/) · [GitHub](https://github.com/DhruvalBhinsara1) · [LinkedIn](https://linkedin.com/in/dhruvalbhinsara/) · [Email](mailto:dhruvalbhinsara460@gmail.com)

@@ -71,7 +71,16 @@ export default function About({ dialogRef, openCount = 0 }) {
             <div className="creator-meta">
               <span className="creator-kicker">Built by</span>
               <strong>Dhruval Bhinsara</strong>
-              <span className="creator-role">Founder &amp; Lead Engineer · SARIV</span>
+              <span className="creator-role">
+                Founder &amp; Lead Engineer ·{' '}
+                <a
+                  href="https://sariv-web.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  SARIV
+                </a>
+              </span>
             </div>
             <nav className="creator-links" aria-label="Creator links">
               {CREATOR_LINKS.map(({ label, href, icon: Icon }) => (
