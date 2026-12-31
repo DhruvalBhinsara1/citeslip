@@ -1,0 +1,34 @@
+[
+  {
+    "title": "What is CiteSlip?",
+    "body": "CiteSlip is a document and voice assistant built by Dhruval Bhinsara (SARIV). Upload PDFs, PowerPoint decks (.pptx), Word files (.docx), Apple Pages (.pages), OpenDocument files, and text, Markdown, CSV, HTML, or code files. Answers cite the filename and page or slide, or a section of this guide."
+  },
+  {
+    "title": "How your files stay private",
+    "body": "When deployed, CiteSlip stores uploaded files and extracted text in your browser's IndexedDB, not on a shared server disk. Deleting a file removes it from your browser right away. When you ask a question, only the top matched excerpts and your question go to Groq over HTTPS to write the answer."
+  },
+  {
+    "title": "How to use chat",
+    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to open the Command Palette for quick actions, sources, recent chats, and 50 searchable prompts. Cmd/Ctrl+, opens Settings to customize font size, line spacing, width, sidebar size, MCP configs, and exports."
+  },
+  {
+    "title": "How to use voice",
+    "body": "Voice mode uses LiveKit, Silero VAD, Groq Whisper transcription, and local Piper text-to-speech. When running CiteSlip locally with the LiveKit voice worker, select Start voice, grant microphone permission, and speak naturally. On the static cloud deployment, use text chat with full client-side document storage and citations."
+  },
+  {
+    "title": "Frontend and backend",
+    "body": "The frontend uses React 19, Vite, Tailwind CSS, custom CSS, Lucide icons, pdf.js, JSZip, and the LiveKit JavaScript client. In browser-private mode, Cloudflare Pages Functions run stateless /api/chat and /api/health endpoints with zero server file storage. In local mode, Python 3.11, FastAPI, Uvicorn, LangChain, and ChromaDB power retrieval and voice."
+  },
+  {
+    "title": "How retrieval and answers work",
+    "body": "In browser-private mode, pdf.js, JSZip, and the browser XML/HTML parsers extract text locally, split it into overlapping chunks, and rank top excerpts with BM25. In local mode, PyPDF and LangChain index chunks into ChromaDB using all-MiniLM-L6-v2 embeddings. Groq generates strictly grounded JSON answers with verified citations."
+  },
+  {
+    "title": "Memory, privacy, and security",
+    "body": "Chat history, workspace preferences, and MCP configs are saved in your browser and survive reloading. Uploads are sanitized for invisible control characters. Prompts use XML-delimited context locking, lost-in-the-middle excerpt ordering, direct prompt-injection and verbatim-extraction blocking, and automatic output redaction for common API keys, tokens, and SSNs."
+  },
+  {
+    "title": "Built by",
+    "body": "CiteSlip is built and maintained by Dhruval Bhinsara, Founder & Lead Engineer at SARIV. Portfolio: https://dhruvalbhinsara.vercel.app/ · GitHub: https://github.com/DhruvalBhinsara1 · LinkedIn: https://linkedin.com/in/dhruvalbhinsara/ · Email: dhruvalbhinsara460@gmail.com."
+  }
+]

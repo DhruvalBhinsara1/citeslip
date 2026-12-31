@@ -1,0 +1,175 @@
+import {
+  deleteLocalDocument,
+  getLocalAbout,
+  getLocalDocumentBlobUrl,
+  getLocalDocumentText,
+  listLocalDocuments,
+  retrieveLocalExcerpts,
+  uploadLocalDocument,
+} from './localLibrary'
+
+export const IS_BROWSER_MODE = import.meta.env.VITE_STORAGE_MODE === 'browser'
+export const API_URL = IS_BROWSER_MODE
+  ? (typeof window !== 'undefined' ? window.location.origin : '')
+  : (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+
+const browserHistory = new Map()
+
+function pushBrowserTurn(sessionId, question, answer) {
+  const list = browserHistory.get(sessionId) || []
+  list.push([question, answer])
+  if (list.length > 5) list.splice(0, list.length - 5)
+  browserHistory.set(sessionId, list)
+}
+
+async function parseResponse(response) {
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    if (!response.ok) {
+      throw new Error('The request could not be completed.')
+    }
+    throw new Error('Received an unexpected response from the backend.')
+  }
+  if (!response.ok) {
+    throw new Error(typeof data?.detail === 'string' ? data.detail : 'The request could not be completed.')
+  }
+  if (!data || typeof data !== 'object') {
+    throw new Error('Received an unexpected response from the backend.')
+  }
+  return data
+}
+
+async function request(path, body, signal) {
+  let response
+  try {
+    response = await fetch(API_URL + path, {
+      ...(body && {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      signal,
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error(
+      IS_BROWSER_MODE
+        ? 'Could not reach the CiteSlip API. Check your connection and try again.'
+        : 'Could not reach the local backend. Check that it is running.',
+    )
+  }
+  return parseResponse(response)
+}
+
+export async function uploadDocument(file, signal) {
+  if (IS_BROWSER_MODE) {
+    return uploadLocalDocument(file)
+  }
+  let response
+  try {
+    response = await fetch(API_URL + '/documents/upload', {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Filename': encodeURIComponent(file.name),
+      },
+      body: file,
+      signal,
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Could not reach the local backend. Check that it is running.')
+  }
+  return parseResponse(response)
+}
+
+export async function deleteDocument(filename, signal) {
+  if (IS_BROWSER_MODE) {
+    return deleteLocalDocument(filename)
+  }
+  let response
+  try {
+    response = await fetch(`${API_URL}/documents/${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+      signal,
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Could not reach the local backend. Check that it is running.')
+  }
+  return parseResponse(response)
+}
+
+export async function getHealth(signal) {
+  if (IS_BROWSER_MODE) {
+    return request('/api/health', null, signal)
+  }
+  return request('/health', null, signal)
+}
+
+export async function listDocuments(signal) {
+  if (IS_BROWSER_MODE) {
+    const documents = await listLocalDocuments()
+    return { documents }
+  }
+  return request('/documents', null, signal)
+}
+
+export function getDocumentUrl(filename, page) {
+  const base = `${API_URL}/documents/${encodeURIComponent(filename)}/file`
+  return page != null ? `${base}#page=${encodeURIComponent(page)}` : base
+}
+
+export async function resolveDocumentPreviewUrl(filename, page) {
+  if (IS_BROWSER_MODE) {
+    const blobUrl = await getLocalDocumentBlobUrl(filename)
+    return { url: page != null ? `${blobUrl}#page=${encodeURIComponent(page)}` : blobUrl, revoke: () => URL.revokeObjectURL(blobUrl) }
+  }
+  return { url: getDocumentUrl(filename, page), revoke: null }
+}
+
+export async function getDocumentText(filename, signal) {
+  if (IS_BROWSER_MODE) {
+    return getLocalDocumentText(filename)
+  }
+  return request(`/documents/${encodeURIComponent(filename)}/text`, null, signal)
+}
+
+export async function getAbout(signal) {
+  if (IS_BROWSER_MODE) {
+    return getLocalAbout()
+  }
+  return request('/about', null, signal)
+}
+
+export async function ask(question, sessionId, signal) {
+  if (IS_BROWSER_MODE) {
+    const recent = browserHistory.get(sessionId) || []
+    const excerpts = await retrieveLocalExcerpts(question, recent)
+    const result = await request('/api/chat', {
+      question,
+      excerpts,
+      recent_conversation: recent,
+    }, signal)
+    pushBrowserTurn(sessionId, question, result.answer)
+    return result
+  }
+  return request('/chat', { question, session_id: sessionId }, signal)
+}
+
+export async function resetSession(sessionId, signal) {
+  if (IS_BROWSER_MODE) {
+    browserHistory.delete(sessionId)
+    return { status: 'ok' }
+  }
+  return request('/session/reset', { session_id: sessionId }, signal)
+}
+
+export const getVoiceToken = (sessionId, signal) => {
+  if (IS_BROWSER_MODE) {
+    return Promise.reject(new Error('Voice mode requires the local LiveKit + Piper server. Use text chat here; your files stay in this browser.'))
+  }
+  return request('/livekit/token', { session_id: sessionId }, signal)
+}

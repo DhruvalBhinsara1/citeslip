@@ -1,0 +1,794 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { BookOpen, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
+import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
+import { ask, deleteDocument, getVoiceToken, listDocuments, resetSession, uploadDocument } from './api'
+import About from './components/About'
+import ChatWindow from './components/ChatWindow'
+import CommandPalette from './components/CommandPalette'
+import DocPreview from './components/DocPreview'
+import MessageInput from './components/MessageInput'
+import { MascotAvatar } from './components/PixelMascot'
+import ProductTour, { TOUR_STORAGE_KEY } from './components/ProductTour'
+import QuestionLibrary from './components/QuestionLibrary'
+import SettingsModal from './components/SettingsModal'
+import VoiceControl from './components/VoiceControl'
+import WorkspaceSidebar from './components/WorkspaceSidebar'
+import { useChatHistory } from './chatHistory'
+import {
+  applySettings,
+  DEFAULT_SETTINGS,
+  loadMcpServers,
+  loadSettings,
+  MCP_STORAGE_KEY,
+  readBoolPref,
+  readSettingsTab,
+  saveMcpServers,
+  saveSettings,
+  SETTINGS_STORAGE_KEY,
+  SIDEBAR_STORAGE_KEY,
+  writeBoolPref,
+  writeSettingsTab,
+} from './settings'
+
+const ACCEPTED_FILE_TYPES = [
+  '.pdf', '.pptx', '.docx', '.pages', '.odt', '.odp', '.ods',
+  '.txt', '.md', '.markdown', '.mdx', '.rst', '.csv', '.tsv',
+  '.json', '.jsonl', '.yaml', '.yml', '.xml', '.html', '.htm',
+  '.log', '.ini', '.toml', '.cfg', '.conf', '.tex', '.bib',
+  '.py', '.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs',
+  '.css', '.scss', '.sql', '.sh', '.bash', '.zsh',
+  '.java', '.c', '.cpp', '.cc', '.h', '.hpp',
+  '.go', '.rs', '.rb', '.php', '.swift', '.kt', '.r', '.rtf',
+].join(',')
+
+const THEME_STORAGE_KEY = 'citeslip-theme'
+
+function readInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY)
+    if (saved === 'dark' || saved === 'light') return saved
+  } catch {
+    // ignore storage errors
+  }
+  return 'light'
+}
+
+function releaseVoice(run) {
+  if (!run) return
+  run.controller.abort()
+  clearTimeout(run.timer)
+  run.microphone?.stop()
+  for (const track of run.audioTracks) {
+    track.detach().forEach((element) => element.remove())
+  }
+  void run.room.disconnect().catch(() => {})
+}
+
+function voiceError(error) {
+  if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error?.name)) {
+    return 'Microphone permission was denied. Allow access in the browser and try again.'
+  }
+  if (['NotFoundError', 'NotReadableError', 'DevicesNotFoundError'].includes(error?.name)) {
+    return 'No usable microphone was found. Check your input device and try again.'
+  }
+  return error?.message || 'Could not connect to voice. Check that LiveKit is running.'
+}
+
+export default function App() {
+  const { chats, activeId, session, storageError, select, addMessage, clear } = useChatHistory()
+  const messages = chats[activeId]?.messages ?? []
+  const [documents, setDocuments] = useState([])
+  const [documentStatus, setDocumentStatus] = useState({ loading: true })
+  const [pending, setPending] = useState([])
+  const busy = pending.includes(activeId)
+  const [resetting, setResetting] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [error, setError] = useState('')
+  const [voiceIssue, setVoiceIssue] = useState('')
+  const [voice, setVoice] = useState({ state: 'Disconnected', active: false })
+  const [audioBlocked, setAudioBlocked] = useState(false)
+  const [theme, setTheme] = useState(readInitialTheme)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') return true
+    if (window.innerWidth <= 960) return false
+    return readBoolPref(SIDEBAR_STORAGE_KEY, true)
+  })
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState(readSettingsTab)
+  const [settings, setSettings] = useState(loadSettings)
+  const [mcpServers, setMcpServers] = useState(loadMcpServers)
+  const [canvasDrag, setCanvasDrag] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [aboutOpenCount, setAboutOpenCount] = useState(0)
+  const [uploading, setUploading] = useState(false)
+  const [deletingDoc, setDeletingDoc] = useState('')
+  const [uploadNotice, setUploadNotice] = useState(null)
+  const [previewDoc, setPreviewDoc] = useState(null)
+  const previewNonce = useRef(0)
+  const textRequests = useRef(new Map())
+  const docsRequest = useRef(null)
+  const uploadRequest = useRef(null)
+  const resetRequest = useRef(null)
+  const confirmClearTimer = useRef(null)
+  const dragDepth = useRef(0)
+  const live = useRef(null)
+  const fileInputRef = useRef(null)
+  const mainRef = useRef(null)
+  const questionDialog = useRef(null)
+  const aboutDialog = useRef(null)
+
+  const loadDocuments = useCallback((silent = false) => {
+    docsRequest.current?.abort()
+    const controller = new AbortController()
+    docsRequest.current = controller
+    if (!silent) setDocumentStatus({ loading: true })
+    listDocuments(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setDocuments(Array.isArray(data.documents) ? data.documents : [])
+          setDocumentStatus({ loading: false })
+        }
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted) setDocumentStatus({ loading: false, error: failure.message })
+      })
+  }, [])
+
+  useEffect(() => () => clearTimeout(confirmClearTimer.current), [])
+
+  useEffect(() => {
+    applySettings(settings)
+    saveSettings(settings)
+  }, [settings])
+
+  useEffect(() => {
+    saveMcpServers(mcpServers)
+  }, [mcpServers])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth > 960) {
+      writeBoolPref(SIDEBAR_STORAGE_KEY, sidebarOpen)
+    }
+  }, [sidebarOpen])
+
+  useEffect(() => {
+    writeSettingsTab(settingsTab)
+  }, [settingsTab])
+
+  useEffect(() => {
+    function handleStorage(event) {
+      if (event.key === null) {
+        setTheme('light')
+        setSettings({ ...DEFAULT_SETTINGS })
+        setMcpServers([])
+        return
+      }
+      if (event.key === THEME_STORAGE_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
+        setTheme(event.newValue)
+      } else if (event.key === SETTINGS_STORAGE_KEY) {
+        setSettings(loadSettings())
+      } else if (event.key === MCP_STORAGE_KEY) {
+        setMcpServers(loadMcpServers())
+      } else if (event.key === SIDEBAR_STORAGE_KEY && window.innerWidth > 960) {
+        setSidebarOpen(readBoolPref(SIDEBAR_STORAGE_KEY, true))
+      }
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
+
+  const openSettings = useCallback((initialTab = null) => {
+    if (initialTab) setSettingsTab(initialTab)
+    setSettingsOpen(true)
+  }, [])
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(TOUR_STORAGE_KEY) === 'true') return
+    } catch {
+      return
+    }
+    const timer = setTimeout(() => {
+      if (!questionDialog.current?.open && !aboutDialog.current?.open) {
+        try {
+          localStorage.setItem(TOUR_STORAGE_KEY, 'true')
+        } catch {
+          // ignore storage errors
+        }
+        setTourOpen(true)
+      }
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    function handleGlobalKey(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (questionDialog.current?.open || aboutDialog.current?.open || settingsOpen) return
+        setPaletteOpen((prev) => !prev)
+      } else if ((event.metaKey || event.ctrlKey) && event.key === ',') {
+        event.preventDefault()
+        if (questionDialog.current?.open || aboutDialog.current?.open) return
+        setPaletteOpen(false)
+        setSettingsOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKey)
+    return () => window.removeEventListener('keydown', handleGlobalKey)
+  }, [settingsOpen])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#111110' : '#FE5E2A')
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme])
+
+  function toggleTheme(event) {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!document.startViewTransition || reduceMotion) {
+      setTheme(next)
+      return
+    }
+    const rect = event?.currentTarget?.getBoundingClientRect?.()
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+    const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+    const transition = document.startViewTransition(() => {
+      document.documentElement.dataset.theme = next
+      flushSync(() => setTheme(next))
+    })
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 480, easing: 'cubic-bezier(.22, 1, .36, 1)', pseudoElement: '::view-transition-new(root)' },
+      )
+    }).catch(() => {})
+  }
+
+  useEffect(() => {
+    loadDocuments()
+    return () => {
+      docsRequest.current?.abort()
+      uploadRequest.current?.abort()
+      for (const request of textRequests.current.values()) request.abort()
+      resetRequest.current?.abort()
+      const run = live.current
+      live.current = null
+      releaseVoice(run)
+    }
+  }, [loadDocuments])
+
+  const openPreview = useCallback((filename, page = null) => {
+    previewNonce.current += 1
+    setPreviewDoc({ filename, page: page ?? null, nonce: previewNonce.current })
+  }, [])
+
+  const handleOpenSource = useCallback(({ filename, page, isGuide }) => {
+    if (isGuide) {
+      setAboutOpenCount((c) => c + 1)
+      aboutDialog.current.showModal()
+      return
+    }
+    openPreview(filename, page)
+  }, [openPreview])
+
+  const handleDeleteDoc = useCallback(async (filename) => {
+    if (!filename || deletingDoc) return
+    setDeletingDoc(filename)
+    setError('')
+    try {
+      const data = await deleteDocument(filename)
+      if (Array.isArray(data.documents)) setDocuments(data.documents)
+      setPreviewDoc((prev) => (prev?.filename === filename ? null : prev))
+      setUploadNotice({ tone: 'ok', text: `Deleted ${filename}.` })
+    } catch (failure) {
+      setUploadNotice({ tone: 'error', text: failure.message })
+      if (!sidebarOpen) setError(failure.message)
+    } finally {
+      setDeletingDoc('')
+    }
+  }, [deletingDoc, sidebarOpen])
+
+  function openUploadPicker() {
+    if (uploading || resetting) return
+    fileInputRef.current?.click()
+  }
+
+  async function processUploadFiles(fileList) {
+    const files = Array.from(fileList ?? [])
+    if (!files.length || uploading) return
+
+    const controller = new AbortController()
+    uploadRequest.current = controller
+    setUploading(true)
+    setError('')
+    let indexed = 0
+    let warnings = []
+    let failures = []
+
+    try {
+      for (const file of files) {
+        if (controller.signal.aborted) break
+        setUploadNotice({ tone: 'info', text: `Uploading & indexing ${file.name}…` })
+        try {
+          const data = await uploadDocument(file, controller.signal)
+          if (Array.isArray(data.documents)) setDocuments(data.documents)
+          setDocumentStatus({ loading: false })
+          if (data.document?.status === 'indexed') {
+            indexed += 1
+          } else {
+            warnings.push(`${data.document?.filename || file.name} (${data.document?.status || 'no text'})`)
+          }
+        } catch (failure) {
+          if (controller.signal.aborted) break
+          failures.push(`${file.name}: ${failure.message}`)
+        }
+      }
+      if (!controller.signal.aborted) {
+        if (failures.length) {
+          const message = failures.join(' ')
+          setUploadNotice({ tone: 'error', text: message })
+          if (!sidebarOpen) setError(message)
+        } else if (warnings.length) {
+          setUploadNotice({
+            tone: 'warn',
+            text: `Uploaded ${warnings.join(', ')}. No extractable text found (it may be scanned).`,
+          })
+        } else if (indexed === 1) {
+          setUploadNotice({ tone: 'ok', text: `Indexed ${files[0].name}. Ready to ask.` })
+        } else if (indexed > 1) {
+          setUploadNotice({ tone: 'ok', text: `Indexed ${indexed} files. Ready to ask.` })
+        }
+      }
+    } finally {
+      if (uploadRequest.current === controller) uploadRequest.current = null
+      setUploading(false)
+    }
+  }
+
+  function handleFileChange(event) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    void processUploadFiles(files)
+  }
+
+  function handleCanvasDragEnter(event) {
+    if (!event.dataTransfer?.types?.includes('Files')) return
+    event.preventDefault()
+    dragDepth.current += 1
+    setCanvasDrag(true)
+  }
+
+  function handleCanvasDragOver(event) {
+    if (!event.dataTransfer?.types?.includes('Files')) return
+    event.preventDefault()
+  }
+
+  function handleCanvasDragLeave(event) {
+    event.preventDefault()
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setCanvasDrag(false)
+  }
+
+  function handleCanvasDrop(event) {
+    event.preventDefault()
+    dragDepth.current = 0
+    setCanvasDrag(false)
+    const files = Array.from(event.dataTransfer?.files ?? [])
+    if (files.length) void processUploadFiles(files)
+  }
+
+  function finishText(id, controller) {
+    if (textRequests.current.get(id) !== controller) return
+    textRequests.current.delete(id)
+    setPending((previous) => previous.filter((pendingId) => pendingId !== id))
+  }
+
+  function send(question) {
+    const id = session.current
+    if (textRequests.current.has(id) || resetRequest.current) return false
+    const controller = new AbortController()
+    textRequests.current.set(id, controller)
+    setError('')
+    setPending((previous) => [...previous, id])
+    addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question })
+
+    ask(question, id, controller.signal)
+      .then(({ answer, sources }) => {
+        if (textRequests.current.get(id) === controller) {
+          addMessage(id, { id: crypto.randomUUID(), role: 'assistant', text: answer, sources })
+        }
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted && session.current === id) setError(failure.message)
+      })
+      .finally(() => finishText(id, controller))
+    return true
+  }
+
+  function stopVoice(issue = '') {
+    const run = live.current
+    live.current = null
+    releaseVoice(run)
+    setVoice({ state: issue ? 'Error' : 'Disconnected', active: false })
+    setAudioBlocked(false)
+    setVoiceIssue(issue)
+  }
+
+  function openChat(id) {
+    if (resetRequest.current || session.current === id) return
+    clearTimeout(confirmClearTimer.current)
+    setConfirmClear(false)
+    stopVoice()
+    setError('')
+    select(id)
+    setRevision((previous) => previous + 1)
+  }
+
+  function handleClearClick() {
+    if (!confirmClear) {
+      setConfirmClear(true)
+      clearTimeout(confirmClearTimer.current)
+      confirmClearTimer.current = setTimeout(() => setConfirmClear(false), 4000)
+      return
+    }
+    clearTimeout(confirmClearTimer.current)
+    setConfirmClear(false)
+    void clearChat()
+  }
+
+  async function clearChat() {
+    if (resetRequest.current) return
+    const id = session.current
+    const controller = new AbortController()
+    resetRequest.current = controller
+    const request = textRequests.current.get(id)
+    if (request) {
+      request.abort()
+      finishText(id, request)
+    }
+    stopVoice()
+    setResetting(true)
+    setError('')
+    try {
+      await resetSession(id, controller.signal)
+      clear(id)
+      setRevision((previous) => previous + 1)
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message)
+    } finally {
+      if (resetRequest.current === controller) resetRequest.current = null
+      setResetting(false)
+    }
+  }
+
+  async function startVoice() {
+    if (live.current || resetRequest.current) return
+    if (!navigator.mediaDevices?.getUserMedia) {
+      stopVoice('Microphone access requires a supported browser on localhost.')
+      return
+    }
+    const room = new Room()
+    const run = { room, controller: new AbortController(), audioTracks: new Set(), chatId: session.current }
+    live.current = run
+    setVoiceIssue('')
+    setVoice({ state: 'Connecting', active: true })
+    const current = () => live.current === run
+
+    room.on(RoomEvent.DataReceived, (bytes, participant, _kind, topic) => {
+      if (!current() || topic !== 'voice-rag' || !participant?.isAgent) return
+      let event
+      try {
+        event = JSON.parse(new TextDecoder().decode(bytes))
+      } catch {
+        return
+      }
+      if (event.type === 'error') {
+        if (!run.ready) {
+          stopVoice(event.message)
+          return
+        }
+        setVoice({ state: 'Error', active: true })
+        setVoiceIssue(event.message)
+      }
+      if (event.type === 'state') {
+        run.ready = true
+        clearTimeout(run.timer)
+        setVoice({ state: event.state, active: true })
+        if (event.state === 'Thinking') setVoiceIssue('')
+      }
+      if (event.type === 'transcript' || event.type === 'answer') {
+        addMessage(run.chatId, {
+          id: event.id, role: event.type === 'transcript' ? 'user' : 'assistant',
+          text: event.text, sources: event.sources, voice: true,
+        })
+      }
+    })
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (current() && track.kind === Track.Kind.Audio) {
+        run.audioTracks.add(track)
+        const audio = track.attach()
+        audio.hidden = true
+        document.body.append(audio)
+      }
+    })
+    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+      track.detach().forEach((element) => element.remove())
+      run.audioTracks.delete(track)
+    })
+    room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+      if (current()) setAudioBlocked(!room.canPlaybackAudio)
+    })
+    room.on(RoomEvent.Disconnected, () => {
+      if (current()) stopVoice('Voice disconnected. Check LiveKit and start voice again.')
+    })
+    room.on(RoomEvent.Reconnecting, () => {
+      if (current()) setVoice({ state: 'Connecting', active: true })
+    })
+    room.on(RoomEvent.Reconnected, () => {
+      if (current() && run.ready) setVoice({ state: 'Listening', active: true })
+    })
+    void room.startAudio().catch(() => {
+      if (current()) setAudioBlocked(true)
+    })
+
+    try {
+      const { url, token } = await getVoiceToken(run.chatId, run.controller.signal)
+      if (!current()) return
+      await room.connect(url, token, { maxRetries: 0, websocketTimeout: 8000, peerConnectionTimeout: 8000 })
+      if (!current()) return
+      if (!run.ready) {
+        run.timer = setTimeout(() => {
+          if (current() && !run.ready) stopVoice('The voice worker did not join. Check that it is running.')
+        }, 35000)
+      }
+      const microphone = await createLocalAudioTrack({
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+      })
+      if (!current()) {
+        microphone.stop()
+        return
+      }
+      run.microphone = microphone
+      await room.localParticipant.publishTrack(microphone, { source: Track.Source.Microphone })
+    } catch (failure) {
+      if (current()) stopVoice(voiceError(failure))
+    }
+  }
+
+  const mascotMood = error || voiceIssue || voice.state === 'Error'
+    ? 'error'
+    : busy || voice.state === 'Thinking'
+      ? 'thinking'
+      : voice.state === 'Speaking'
+        ? 'speaking'
+        : voice.state === 'Listening'
+          ? 'listening'
+          : voice.state === 'Connecting'
+            ? 'connecting'
+            : 'idle'
+
+  const currentTitle = (messages.find((m) => m.role === 'user')?.text || '').replace(/\s+/g, ' ').trim()
+
+  return (
+    <div className={`workspace${sidebarOpen ? ' has-rail' : ''}`} data-theme={theme}>
+      <WorkspaceSidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        mascotMood={mascotMood}
+        documents={documents}
+        documentStatus={documentStatus}
+        uploadNotice={uploadNotice}
+        uploading={uploading}
+        resetting={resetting}
+        busy={busy}
+        chats={chats}
+        activeId={activeId}
+        theme={theme}
+        onNewChat={() => openChat(crypto.randomUUID())}
+        onSelectChat={openChat}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onUploadClick={openUploadPicker}
+        onDropFiles={(files) => void processUploadFiles(files)}
+        onRetryDocs={() => loadDocuments(false)}
+        onPreviewDoc={(filename) => openPreview(filename)}
+        onDeleteDoc={(filename) => void handleDeleteDoc(filename)}
+        deletingDoc={deletingDoc}
+        onOpenAbout={() => {
+          setAboutOpenCount((c) => c + 1)
+          aboutDialog.current.showModal()
+        }}
+        onOpenSettings={() => openSettings()}
+        onToggleTheme={toggleTheme}
+      />
+      <main
+        ref={mainRef}
+        className={`main-panel${!messages.length && !busy && voice.state !== 'Thinking' ? ' is-empty' : ''}`}
+        onDragEnter={handleCanvasDragEnter}
+        onDragOver={handleCanvasDragOver}
+        onDragLeave={handleCanvasDragLeave}
+        onDrop={handleCanvasDrop}
+      >
+        <div className="grid-backdrop" aria-hidden="true">
+          <div className="grid-lines" />
+        </div>
+        {(busy || uploading || resetting || voice.state === 'Thinking') && (
+          <div className="top-progress" aria-hidden="true" />
+        )}
+        {canvasDrag && (
+          <div className="canvas-drop-overlay" aria-hidden="true">
+            <div className="canvas-drop-card">
+              <Upload size={26} />
+              <strong>Drop files to index in CiteSlip</strong>
+              <small>PDF, PPTX, DOCX, Pages, Markdown, CSV, code &amp; text files</small>
+            </div>
+          </div>
+        )}
+        <header className="slim-header">
+          <div className="slim-left">
+            {!sidebarOpen && (
+              <button
+                type="button"
+                className="slim-btn"
+                aria-label="Open sidebar"
+                title="Open sidebar"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <PanelLeftOpen size={17} />
+              </button>
+            )}
+            {!sidebarOpen && (
+              <span className="slim-wordmark">
+                <span className="brand-mark brand-mark-sm"><MascotAvatar mood={mascotMood} size={18} /></span>
+                CiteSlip
+              </span>
+            )}
+            {currentTitle && <span className="slim-title">{currentTitle}</span>}
+            <button
+              type="button"
+              className={`slim-source-chip${documents.length ? ' has-docs' : ''}`}
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen((prev) => !prev)}
+            >
+              <BookOpen size={13} aria-hidden="true" />
+              <span>{documents.length ? `${documents.length} PDF${documents.length === 1 ? '' : 's'} ready` : 'Add PDFs'}</span>
+            </button>
+          </div>
+          <div className="slim-right">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className={`slim-clear${confirmClear ? ' is-armed' : ''}`}
+                aria-label={confirmClear ? 'Confirm clear conversation' : 'Clear conversation'}
+                onClick={handleClearClick}
+                disabled={resetting}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>{confirmClear ? 'Confirm?' : 'Clear'}</span>
+              </button>
+            )}
+          </div>
+        </header>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_FILE_TYPES}
+          multiple
+          hidden
+          onChange={handleFileChange}
+        />
+        <QuestionLibrary dialogRef={questionDialog} />
+        <About dialogRef={aboutDialog} openCount={aboutOpenCount} />
+        <ChatWindow activeId={activeId} messages={messages} busy={busy} voiceState={voice.state}
+          onPrompt={send} promptsEnabled={!resetting && documents.some((doc) => doc.status === 'indexed')}
+          onOpenQuestions={() => questionDialog.current.showModal()}
+          onUploadPdf={openUploadPicker} uploading={uploading}
+          onOpenSource={handleOpenSource}
+          autoScrollLong={settings.autoScrollLong}
+          showMascot={settings.showMascot} />
+        <div className="input-area">
+          {error && (
+            <div className="error-message" role="alert">
+              <span>{error}</span>
+              <button type="button" className="error-dismiss" aria-label="Dismiss error" onClick={() => setError('')}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {storageError && <p className="error-message" role="status">{storageError}</p>}
+          {voiceIssue && (
+            <div className="error-message" role="alert">
+              <span>{voiceIssue}</span>
+              <button
+                type="button"
+                className="error-dismiss"
+                aria-label="Dismiss voice error"
+                onClick={() => {
+                  setVoiceIssue('')
+                  if (!voice.active && voice.state === 'Error') {
+                    setVoice({ state: 'Disconnected', active: false })
+                  }
+                }}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <MessageInput
+            blocked={busy || resetting}
+            onSend={send}
+            revision={revision}
+            mascotMood={mascotMood}
+            onUploadPdf={openUploadPicker}
+            uploading={uploading}
+            enterToSend={settings.enterToSend}
+            showMascot={settings.showMascot}
+            showShortcuts={settings.showShortcuts}
+            voice={
+              <VoiceControl state={voice.state} active={voice.active} start={startVoice}
+                stop={() => stopVoice()} blocked={resetting} audioBlocked={audioBlocked}
+                hideIdleStatus
+                enableAudio={() => live.current?.room.startAudio().catch(() => setAudioBlocked(true))} />
+            }
+          />
+        </div>
+      </main>
+      <DocPreview doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        documents={documents}
+        chats={chats}
+        theme={theme}
+        resetting={resetting}
+        busy={busy}
+        onNewChat={() => openChat(crypto.randomUUID())}
+        onUploadPdf={openUploadPicker}
+        onToggleTheme={(event) => toggleTheme(event)}
+        onOpenAbout={() => {
+          setAboutOpenCount((c) => c + 1)
+          aboutDialog.current.showModal()
+        }}
+        onOpenSettings={(tab) => openSettings(tab)}
+        onStartTour={() => setTourOpen(true)}
+        onPreviewDoc={(filename) => openPreview(filename)}
+        onSelectChat={openChat}
+        onAskPrompt={send}
+      />
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsTab}
+        onTabChange={setSettingsTab}
+        onClose={() => setSettingsOpen(false)}
+        onStartTour={() => {
+          setSettingsOpen(false)
+          setTourOpen(true)
+        }}
+        settings={settings}
+        onChangeSettings={setSettings}
+        onResetSettings={() => setSettings({ ...DEFAULT_SETTINGS })}
+        mcpServers={mcpServers}
+        onChangeMcpServers={setMcpServers}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        chats={chats}
+        documentsCount={documents.length}
+      />
+      <ProductTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onEnsureSidebar={(next) => setSidebarOpen(next)}
+      />
+    </div>
+  )
+}
