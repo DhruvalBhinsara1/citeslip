@@ -133,8 +133,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 }
 [data-theme="dark"] .grid-lines {
   background-image:
-    linear-gradient(to right, rgba(254, 94, 42, 0.085) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(254, 94, 42, 0.085) 1px, transparent 1px);
+    linear-gradient(to right, rgba(254, 94, 42, 0.135) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(254, 94, 42, 0.135) 1px, transparent 1px);
 }
 
 /* Punchy Signal Yellow masthead (Vuelta) */
@@ -3469,10 +3469,11 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   border-color: #2F2E2A;
 }
 [data-theme="dark"] .welcome-copy mark {
-  background: rgba(254, 94, 42, 0.18);
-  color: #FFB194;
-  border: 1px solid rgba(254, 94, 42, 0.3);
-  padding: 0 6px;
+  background: var(--sun);
+  color: #111111;
+  border: 0;
+  padding: 1px 6px;
+  font-weight: 700;
 }
 [data-theme="dark"] .prompt {
   border: 1px solid #353430;
@@ -3481,19 +3482,25 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 [data-theme="dark"] .prompt.tone-peach {
-  background: rgba(254, 94, 42, 0.13);
-  border-color: rgba(254, 94, 42, 0.36);
-  color: #FFE4DA;
+  background: var(--sun);
+  border-color: #FF784A;
+  color: #111111;
+  box-shadow: 0 4px 16px rgba(254, 94, 42, 0.28);
 }
 [data-theme="dark"] .prompt.tone-peach svg {
-  color: #FF8A60;
+  color: #111111;
+}
+[data-theme="dark"] .prompt.tone-peach:hover {
+  background: #FF6F3E;
+  border-color: #FF9470;
+  box-shadow: 0 6px 22px rgba(254, 94, 42, 0.38);
 }
 [data-theme="dark"] .prompt.tone-mist {
   background: #1B1B19;
   border-color: #34332F;
 }
-[data-theme="dark"] .prompt:hover {
-  border-color: rgba(254, 94, 42, 0.55);
+[data-theme="dark"] .prompt.tone-mist:hover {
+  border-color: rgba(254, 94, 42, 0.65);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 [data-theme="dark"] .composer {
@@ -3503,8 +3510,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 }
 [data-theme="dark"] .composer.is-focused,
 [data-theme="dark"] .composer:focus-within {
-  border-color: rgba(254, 94, 42, 0.55);
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(254, 94, 42, 0.14);
+  border-color: rgba(254, 94, 42, 0.72);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(254, 94, 42, 0.2);
 }
 [data-theme="dark"] .composer-attach,
 [data-theme="dark"] .voice-button {
@@ -3553,6 +3560,15 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 }
 [data-theme="dark"] .brand-mark {
   border-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme="dark"] .workspace-button {
+  background: var(--elevated);
+  border: 1px solid #353430;
+  color: var(--ink);
+}
+[data-theme="dark"] .workspace-button:hover:enabled {
+  background: #282724;
+  border-color: rgba(254, 94, 42, 0.65);
 }
 [data-theme="dark"] ::-webkit-scrollbar {
   width: 8px;
