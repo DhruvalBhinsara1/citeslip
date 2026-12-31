@@ -11,7 +11,9 @@
 
 <br />
 
-<img src="docs/assets/hero-light.png" alt="CiteSlip desktop workspace in light mode" width="100%" />
+<img src="docs/assets/demo-rag.gif" alt="CiteSlip live demo: upload study notes, ask a question, view cited Markdown reply, open side-by-side preview, and switch to dark mode" width="100%" />
+
+<p><sub>End-to-end demo recorded on <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a> using original CSE 6th-Sem Distributed Systems notes (no server-side file storage).</sub></p>
 
 </div>
 
@@ -35,27 +37,28 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 | **6-step interactive tour** | Skippable spotlight walkthrough on first visit; replay anytime from `⌘K` or `Settings → Study & Keys` |
 | **Persistent preferences** | Theme, font size, font style, spacing, widths, sidebar state, `Sources` state, and saved chats survive hard reloads without flashing |
 
+## Interactive Demo &amp; Tour
+
+<div align="center">
+  <img src="docs/assets/demo-features.gif" alt="CiteSlip interactive 6-step product tour, Command Palette, Workspace Settings, and MCP JSON config manager" width="100%" />
+  <p><sub>6-step spotlight tour, ⌘K Command Palette, layout settings, and MCP config manager.</sub></p>
+</div>
+
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%">
+    <td width="34%">
+      <img src="docs/assets/hero-light.png" alt="CiteSlip light mode" />
+      <p align="center"><sub>Light mode</sub></p>
+    </td>
+    <td width="34%">
       <img src="docs/assets/hero-dark.png" alt="CiteSlip dark mode" />
-      <p align="center"><sub>Dark mode workspace</sub></p>
+      <p align="center"><sub>Dark mode</sub></p>
     </td>
-    <td width="50%">
-      <img src="docs/assets/tour-step1.png" alt="CiteSlip interactive 6-step product tour" />
-      <p align="center"><sub>Interactive 6-step spotlight tour</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/assets/settings-workspace.png" alt="CiteSlip workspace settings modal" />
-      <p align="center"><sub>Workspace settings &amp; MCP config manager</sub></p>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/mobile.png" alt="CiteSlip mobile responsive layout" width="220" />
-      <p align="center"><sub>Responsive mobile layout</sub></p>
+    <td width="32%" align="center">
+      <img src="docs/assets/mobile.png" alt="CiteSlip mobile responsive layout" width="150" />
+      <p align="center"><sub>Mobile</sub></p>
     </td>
   </tr>
 </table>

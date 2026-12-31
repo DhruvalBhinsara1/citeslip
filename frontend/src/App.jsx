@@ -137,6 +137,12 @@ export default function App() {
       })
   }, [])
 
+  useEffect(() => {
+    if (uploadNotice?.tone !== 'ok') return
+    const timer = setTimeout(() => setUploadNotice(null), 5500)
+    return () => clearTimeout(timer)
+  }, [uploadNotice])
+
   useEffect(() => () => clearTimeout(confirmClearTimer.current), [])
 
   useEffect(() => {
@@ -589,6 +595,7 @@ export default function App() {
         documents={documents}
         documentStatus={documentStatus}
         uploadNotice={uploadNotice}
+        onDismissNotice={() => setUploadNotice(null)}
         uploading={uploading}
         resetting={resetting}
         busy={busy}

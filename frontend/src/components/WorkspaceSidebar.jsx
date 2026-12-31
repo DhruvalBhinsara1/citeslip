@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   Eye,
   FileText,
   Info,
+  Loader2,
   MessageSquare,
   Moon,
   PanelLeftClose,
@@ -13,6 +17,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react'
 import { MascotAvatar } from './PixelMascot'
 import { SourceListSkeleton } from './Skeleton'
@@ -34,6 +39,7 @@ export default function WorkspaceSidebar({
   documents,
   documentStatus,
   uploadNotice,
+  onDismissNotice,
   uploading,
   resetting,
   chats,
@@ -190,14 +196,38 @@ export default function WorkspaceSidebar({
             {sourcesOpen && (
               <div className="rail-sources-body">
                 {uploading && <span className="progress-shimmer" role="progressbar" aria-label="Indexing PDF" />}
-                {uploadNotice && (
-                  <p
-                    className={`library-notice tone-${uploadNotice.tone}`}
-                    role={uploadNotice.tone === 'error' ? 'alert' : 'status'}
-                  >
-                    {uploadNotice.text}
-                  </p>
-                )}
+                {uploadNotice && (() => {
+                  const NoticeIcon = uploadNotice.tone === 'ok'
+                    ? CheckCircle2
+                    : uploadNotice.tone === 'error'
+                      ? AlertCircle
+                      : uploadNotice.tone === 'warn'
+                        ? AlertTriangle
+                        : Loader2
+                  return (
+                    <div
+                      className={`library-notice tone-${uploadNotice.tone}`}
+                      role={uploadNotice.tone === 'error' ? 'alert' : 'status'}
+                    >
+                      <NoticeIcon
+                        size={14}
+                        className={`library-notice-icon${uploadNotice.tone === 'info' ? ' spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span className="library-notice-text">{uploadNotice.text}</span>
+                      {onDismissNotice && uploadNotice.tone !== 'info' && (
+                        <button
+                          type="button"
+                          className="library-notice-close"
+                          aria-label="Dismiss notice"
+                          onClick={onDismissNotice}
+                        >
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })()}
                 {documentStatus.loading && <SourceListSkeleton count={3} />}
                 {documentStatus.error && (
                   <div className="rail-error">

@@ -342,33 +342,70 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   background: var(--sun-deep);
   color: #111111;
 }
-.library-panel .library-notice {
-  margin: 4px 4px 8px;
-  padding: 7px 10px;
+.library-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
   border-radius: 10px;
   font-family: var(--font-ui), "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: 500;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--elevated);
   color: var(--ink);
 }
+.library-notice-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.library-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+.library-notice-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: -2px -4px -2px 0;
+  border-radius: 6px;
+  color: currentColor;
+  opacity: 0.65;
+  background: transparent;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+.library-notice-close:hover {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.16);
+}
 .library-notice.tone-ok {
-  border-color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
   background: var(--ok-bg);
   color: var(--ok);
 }
 .library-notice.tone-error {
-  border-color: var(--del);
+  border-color: color-mix(in srgb, var(--del) 34%, transparent);
   background: var(--del-bg);
   color: var(--del);
 }
 .library-notice.tone-warn {
-  border-color: var(--sun);
+  border-color: color-mix(in srgb, var(--sun) 38%, transparent);
   background: var(--soft-peach);
   color: var(--ink);
+}
+.library-notice.tone-warn .library-notice-icon {
+  color: var(--sun-deep);
+}
+[data-theme="dark"] .library-notice.tone-warn .library-notice-icon {
+  color: #FF8A60;
+}
+.library-notice.tone-info .library-notice-icon {
+  color: var(--sun);
 }
 .library-panel li {
   @apply rounded-xl;

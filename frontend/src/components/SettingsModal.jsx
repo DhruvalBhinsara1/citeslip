@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  AlertCircle,
   AlertTriangle,
   Check,
   CheckCircle2,
@@ -487,11 +488,27 @@ export default function SettingsModal({
                   <input ref={mcpFileRef} type="file" accept="application/json,.json" hidden onChange={handleMcpFile} />
                 </div>
 
-                {importFeedback && (
-                  <p className={`library-notice tone-${importFeedback.tone}`} role={importFeedback.tone === 'error' ? 'alert' : 'status'}>
-                    {importFeedback.text}
-                  </p>
-                )}
+                {importFeedback && (() => {
+                  const FeedbackIcon = importFeedback.tone === 'ok'
+                    ? CheckCircle2
+                    : importFeedback.tone === 'error'
+                      ? AlertCircle
+                      : AlertTriangle
+                  return (
+                    <div className={`library-notice tone-${importFeedback.tone}`} role={importFeedback.tone === 'error' ? 'alert' : 'status'}>
+                      <FeedbackIcon size={14} className="library-notice-icon" aria-hidden="true" />
+                      <span className="library-notice-text">{importFeedback.text}</span>
+                      <button
+                        type="button"
+                        className="library-notice-close"
+                        aria-label="Dismiss message"
+                        onClick={() => setImportFeedback(null)}
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )
+                })()}
 
                 {importOpen && (
                   <div className="settings-card">
