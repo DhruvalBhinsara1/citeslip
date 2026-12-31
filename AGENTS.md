@@ -38,6 +38,7 @@ git diff --check
 ```
 
 - **Frontend** — Verify the affected controls on desktop and mobile. If you change History, test New chat, switching back, reload, and clearing a single chat.
+- **Visuals & showcase sync** — Whenever a change alters the visible UI, theme, or mascot, always verify locally first, then regenerate `docs/assets/` (`hero-light.png`, `hero-dark.png`, `mobile.png`, `tour-step1.png`, `settings-workspace.png`, `demo-rag.gif`, `demo-features.gif`) and `SARIV-Website/public/citeslip.webp` from the updated UI so README demos and studio product cards stay in sync.
 - **Retrieval** — Index a PDF and ask a focused question. Compare the citation with the actual PDF page. Ask an unrelated question and verify that the assistant redirects you to the library.
 - **App guide** — Ask which frameworks the app uses. Look for a citation from the app guide. Confirm the same information appears in **About**.
 - **Voice** — Check microphone permission, the transcript, playback, interruption, and End voice using the local server.
