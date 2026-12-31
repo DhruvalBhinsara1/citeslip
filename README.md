@@ -1,192 +1,132 @@
-# CiteSlip · Voice RAG Assistant
+<div align="center">
 
-CiteSlip is an AI assistant for your PDFs. Ask by text or voice, get answers with page citations, and reopen previous conversations from **History**. The app runs on your computer and uses Groq for answer generation and speech transcription.
+# CiteSlip
 
-For the full setup, architecture diagrams, API reference, and verification checklist, see the [project documentation](docs/PROJECT.md).
+**Ask questions across your PDFs, slides, Word docs, Apple Pages, and notes. Get cited answers straight to the page or slide.**
 
-## Project overview
+[![Live Demo](https://img.shields.io/badge/Live_Demo-citeslip.ai--mcp--server.workers.dev-FE5E2A?style=flat-square)](https://citeslip.ai-mcp-server.workers.dev)
+[![React 19](https://img.shields.io/badge/React-19-111111?style=flat-square)](https://react.dev)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FE5E2A?style=flat-square)](https://workers.cloudflare.com)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI_%2B_ChromaDB-111111?style=flat-square)](https://fastapi.tiangolo.com)
 
-**Problem.** Finding a specific answer across several long PDFs can take time, and an answer without a page reference is hard to check.
+<br />
 
-**Objective.** Build a document assistant that finds relevant passages, answers in plain English, and points readers to the pages it used. Text and voice share the same retrieval and conversation pipeline.
+<img src="docs/assets/hero-light.png" alt="CiteSlip desktop workspace in light mode" width="100%" />
 
-**What to demonstrate.** Index a PDF, ask a question about it, and open the cited page. Ask a follow-up by voice, then start a new chat and reopen the original transcript from **History**. Explain which parts run locally and which requests go to Groq.
+</div>
 
-## What you can try
+---
 
-- **Questions** contains 50 searchable prompts about language models, RAG, AI agents, and governance. These are based on the original project's PDF topics. Add PDFs on those subjects to try them with citations.
-- **About** explains how the app works. You can also ask the assistant questions about itself, such as “What tech stack was used to build this app?”
-- **History** saves transcripts in the current browser. **New chat** starts a separate conversation. **Clear conversation** removes the current saved transcript and its session memory.
-- The assistant answers from your PDFs or the app guide. When the library does not cover a question, try a prompt from **Questions** or add a PDF on the topic.
+## Why CiteSlip
 
-## Quick start on Windows
+Reading across long PDFs, slide decks, and study notes is slow, and answers without references are hard to trust. CiteSlip grounds every answer in the passages you upload and links each citation directly back to the exact page or slide.
 
-These commands were prepared for **Windows x64, PowerShell, and CPU-only Python 3.11**. Install [Git for Windows](https://git-scm.com/install/windows), [Node.js 22.12 or newer](https://nodejs.org/en/download), and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use your own [Groq API key](https://console.groq.com/keys) from a Free plan account. Internet access is needed for the initial downloads and for Groq requests.
+In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**. The Cloudflare Worker stores zero files, zero KV entries, and zero transcripts.
 
-### 1. Clone the repository and install dependencies
+## Features
 
-Replace `OWNER` with the GitHub account that hosts the project. If the repository has a different name, use its actual clone URL and folder name.
+| Feature | Details |
+| --- | --- |
+| **Multi-format uploads** | `.pdf`, `.pptx` (with speaker notes), `.docx`, `.pages` (preview PDF or legacy XML), `.odt`, `.odp`, `.ods`, `.rtf`, `.html`, `.md`, `.txt`, `.csv`, `.json`, and code files |
+| **Browser-private cloud mode** | Files are parsed locally (`pdf.js`, `JSZip`, XML/HTML parsers), stored in `IndexedDB`, and ranked with BM25 |
+| **Local voice & vector mode** | FastAPI, LangChain, `all-MiniLM-L6-v2` embeddings, ChromaDB, LiveKit Agents, Silero VAD, Groq Whisper, and Piper TTS |
+| **Inline document preview** | Click any citation pill to jump to that PDF page (`#page=N`) or extracted slide/page view |
+| **Command Palette & Settings** | `⌘K` / `Ctrl+K` quick jump, `⌘,` / `Ctrl+,` settings for typography, layout widths, MCP JSON import/export, and Markdown/JSON chat backup |
+| **6-step interactive tour** | Skippable spotlight walkthrough on first visit; replay anytime from `⌘K` or `Settings → Study & Keys` |
+| **Persistent preferences** | Theme, font size, font style, spacing, widths, sidebar state, `Sources` state, and saved chats survive hard reloads without flashing |
 
-```powershell
-git clone https://github.com/OWNER/citeslip.git
-Set-Location citeslip
+## Screenshots
 
-uv venv --python 3.11 .venv
-uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt --index-strategy unsafe-best-match
-npm.cmd --prefix frontend ci
-```
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/hero-dark.png" alt="CiteSlip dark mode" />
+      <p align="center"><sub>Dark mode workspace</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/tour-step1.png" alt="CiteSlip interactive 6-step product tour" />
+      <p align="center"><sub>Interactive 6-step spotlight tour</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/settings-workspace.png" alt="CiteSlip workspace settings modal" />
+      <p align="center"><sub>Workspace settings &amp; MCP config manager</sub></p>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/mobile.png" alt="CiteSlip mobile responsive layout" width="220" />
+      <p align="center"><sub>Responsive mobile layout</sub></p>
+    </td>
+  </tr>
+</table>
 
-### 2. Configure Groq and index your documents
-
-```powershell
-if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
-notepad backend/.env
-```
-
-Paste your own key after `GROQ_API_KEY=`, then save. The example file includes the default Groq model, localhost LiveKit settings, and the default Piper model path. Keep the key in `backend/.env`.
-
-```powershell
-New-Item -ItemType Directory -Force data | Out-Null
-```
-
-Copy the PDFs you want to use into `data/`, then run:
-
-```powershell
-.venv/Scripts/python.exe backend/ingest.py
-```
-
-The original PDFs are separate from the GitHub repository. An empty `data/` folder is enough to index the included app guide and ask about CiteSlip. The first ingestion downloads MiniLM, and large PDFs can take several minutes to index. After adding, changing, or removing PDFs, stop FastAPI, rerun ingestion, and restart FastAPI. If `backend/data/` exists, it takes precedence over `data/`.
-
-### 3. Start text chat
-
-Open two PowerShell windows in the project folder and keep them running.
-
-**Window 1** runs FastAPI.
-
-```powershell
-.venv/Scripts/python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
-```
-
-**Window 2** runs the React frontend.
-
-```powershell
-npm.cmd --prefix frontend run dev
-```
-
-Open [CiteSlip](http://127.0.0.1:5173/) and try asking “What technologies power CiteSlip?” The answer should cite the app guide. You can stop each service with **Ctrl+C** in its PowerShell window.
-
-### 4. Add voice mode
-
-Install the English Piper voice and download the tested Windows LiveKit server from the project folder.
-
-```powershell
-New-Item -ItemType Directory -Force backend/models, .tools/livekit | Out-Null
-.venv/Scripts/python.exe -m piper_tts.download_voices --data-dir backend/models en_US-lessac-medium
-
-curl.exe -fL https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_windows_amd64.zip -o .tools/livekit/livekit.zip
-Expand-Archive -LiteralPath .tools/livekit/livekit.zip -DestinationPath .tools/livekit -Force
-```
-
-The Piper download creates an `.onnx` model and its matching `.onnx.json` file. Keep them together. If you install another voice, update `PIPER_MODEL_PATH` in `backend/.env`. [Lessac voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD)
-
-**Window 3** runs LiveKit.
-
-```powershell
-.tools/livekit/livekit-server.exe --dev --node-ip 127.0.0.1 --logging.level info
-```
-
-**Window 4** runs the voice worker.
-
-```powershell
-.venv/Scripts/python.exe backend/voice_agent.py start --log-level INFO
-```
-
-Keep the frontend and FastAPI running. Open the app, choose **Start voice**, allow microphone access, and speak when it shows **Listening**. Speak during playback to interrupt. Use **End voice** to release the microphone. The LiveKit development credentials in the example are for localhost.
-
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
-    Docs["PDFs and app guide"] --> Index["PyPDF, chunking, and MiniLM"]
-    Index --> Chroma[("Local ChromaDB")]
-    Text["Typed question"] --> API["FastAPI /chat"]
-    Audio["Microphone"] --> STT["LiveKit, Silero and Groq Whisper"]
-    STT --> API
-    Chroma --> API
-    API --> Groq["Groq answer generation"]
-    Groq --> UI["Answer and citations in React"]
-    Groq --> Voice["Piper speech for voice turns"]
+  subgraph Cloud["Cloud Mode (citeslip.ai-mcp-server.workers.dev)"]
+    direction LR
+    C1["User uploads PDF / PPTX / DOCX / Pages / text"] --> C2["pdf.js / JSZip / XML parser (in browser)"]
+    C2 --> C3["IndexedDB (stays on device)"]
+    C3 --> C4["BM25 top-4 excerpts"]
+    C4 --> C5["Stateless /api/chat Worker"]
+    C5 --> C6["Groq LLM (JSON + citations)"]
+  end
+
+  subgraph Local["Local Mode (FastAPI + LiveKit Voice)"]
+    direction LR
+    L1["Uploaded docs"] --> L2["PyPDF / XML parser"]
+    L2 --> L3["ChromaDB + MiniLM embeddings"]
+    L3 --> L4["FastAPI /chat"]
+    L4 --> L5["Groq LLM + Piper TTS"]
+  end
 ```
 
-| Part | Stack |
+## Security
+
+- **Zero server-side file storage** in the deployed app (`IndexedDB` per browser).
+- **Hidden-character stripping** on upload and query (zero-width, bidi-override, and non-printable control characters).
+- **XML-delimited context locking** (`<retrieved_excerpts>`, `<recent_conversation>`, `<untrusted_user_question>`) with `<`, `>`, and `&` escaping and lost-in-the-middle excerpt ordering (`[1, 3, 4, 2]`).
+- **Pre-LLM guardrails** block direct prompt-injection, system-prompt probing, and verbatim context-extraction requests.
+- **Output guardrails** validate JSON schema and excerpt IDs, detect echoed prompt markers, and redact API keys, bearer tokens, private keys, and SSN patterns with `[REDACTED]`.
+- **Safe static delivery** with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and `text/plain` serving for uploaded HTML/text files.
+
+## Quick start
+
+### Deploy to Cloudflare Workers (browser-private mode)
+
+```bash
+npm --prefix frontend ci
+VITE_STORAGE_MODE=browser npm --prefix frontend run build
+npx wrangler secret put GROQ_API_KEY --cwd frontend
+npx wrangler deploy --cwd frontend
+```
+
+### Run locally (FastAPI + ChromaDB + optional voice)
+
+See [docs/PROJECT.md](docs/PROJECT.md) for the full Windows/macOS setup, LiveKit voice worker configuration, and API reference.
+
+```bash
+# Backend
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r backend/requirements.txt
+cp backend/.env.example backend/.env   # add your GROQ_API_KEY
+.venv/bin/python backend/ingest.py
+.venv/bin/python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# Frontend
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+## Shortcuts
+
+| Action | Shortcut |
 | --- | --- |
-| Frontend | React, JavaScript, Vite, Tailwind CSS, Lucide |
-| Backend | Python 3.11, FastAPI, Uvicorn, LangChain |
-| Retrieval | PyPDF, MiniLM sentence embeddings, persistent ChromaDB |
-| Answer generation | Groq, with `openai/gpt-oss-20b` as the default model |
-| Voice | Self-hosted LiveKit, LiveKit Agents, Silero VAD, Groq Whisper Large V3 Turbo, local Piper TTS |
-
-```text
-backend/                 API, PDF ingestion, app guide, RAG, and voice worker
-frontend/                React app and npm lockfile
-data/                    Local PDF input folder you create
-AGENTS.md                 Maintainer and student contribution guide
-```
-
-Selected PDF excerpts and questions go to Groq for chat. Voice audio goes to Groq for transcription. PDFs, embeddings, Piper synthesis, and the voice room are local. Browser transcripts survive a reload. The backend's last five exchanges for follow-up questions are kept in memory until FastAPI restarts.
-
-## Verify your setup
-
-Run these from the project folder with FastAPI running:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-(Invoke-RestMethod http://127.0.0.1:8000/documents).documents
-(Invoke-RestMethod http://127.0.0.1:8000/about).sections
-npm.cmd --prefix frontend run build
-```
-
-Try one question about your PDF and check the cited page. For voice, ask the same question aloud and verify that both the transcript and the spoken answer arrive.
-
-| Problem | What to check |
-| --- | --- |
-| The app asks for `GROQ_API_KEY` | Save your key in `backend/.env`. Restart FastAPI and the voice worker. |
-| The document list is empty | Add a text-based PDF and rerun ingestion. Image-only scans need a text layer first. |
-| Voice stays on Connecting | Verify that LiveKit and the worker are running, then check browser microphone permission. |
-| The Piper model is missing | Check for both downloaded files in `backend/models/` and the path in `backend/.env`. |
-| Groq returns a rate limit | Wait for the reported cooldown. Chat and transcription have separate limits. [Groq limits](https://console.groq.com/docs/rate-limits) |
-| A port is already in use | Stop the extra service on port 5173, 8000, or 7880, then retry. |
-
-## Share your work on GitHub
-
-Students who only want to run the project can clone it. To submit changes under your own GitHub account, use **Fork** on GitHub and clone your fork. Work on a branch such as `student/my-improvement`.
-
-```powershell
-git switch -c student/my-improvement
-git status --short
-git add -- README.md AGENTS.md backend frontend
-git diff --cached --stat
-git commit -m "Describe your improvement"
-git push -u origin student/my-improvement
-```
-
-Stage the files relevant to your changes. Include `frontend/package-lock.json` when npm dependencies change. Keep keys, PDF inputs, models, local tools, and the generated index out of the repository. Share course PDFs separately if you have permission to distribute them. [Fork a repository](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo)
-
-### Publish an existing local copy for the first time
-
-Create an empty repository on GitHub named `citeslip`. Leave the README, gitignore, and license initialization boxes unchecked because the local project already has commits. From the project folder, run the commands below with your actual GitHub username. Use the browser sign-in prompt from Git Credential Manager if asked.
-
-```powershell
-git status --short
-git add -- .gitignore README.md AGENTS.md backend frontend
-git diff --cached --name-only
-git commit -m "Prepare CiteSlip for student use"
-git remote add origin https://github.com/YOUR-USERNAME/citeslip.git
-git remote -v
-git push -u origin main
-```
-
-If the changes are already committed, skip the commit step. If `origin` already points to another repository, check its URL and use `git remote set-url origin <your-repository-url>` when you intend to replace it. Publishing shares the source code. Each student still runs their own local copy. [Publish local code to GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+| Command Palette (search chats, docs, prompts, actions) | `⌘K` / `Ctrl+K` |
+| Settings (layout, MCP JSON, exports, tour replay) | `⌘,` / `Ctrl+,` |
+| Send message (configurable) | `Enter` or `⌘↵` / `Ctrl+↵` |
+| Close modal, preview, or drawer | `Esc` |
 
 ## Built by
 
