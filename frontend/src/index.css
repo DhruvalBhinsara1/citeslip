@@ -599,7 +599,6 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
 /* Clean conversational chat thread (Claude / ChatGPT / Muse style) */
 .chat-pane {
   position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -619,8 +618,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   left: 0;
   right: 0;
   width: max-content;
-  margin-inline: auto;
-  bottom: 10px;
+  /* In the empty strip beside the mascot, so it never covers an answer */
+  margin-inline: auto max(16px, calc((100% - var(--chat-max-width, 760px)) / 2 + 24px));
+  bottom: -46px;
   transform: translateY(6px) scale(0.95);
   z-index: 8;
   opacity: 0;
@@ -765,8 +765,11 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   }
 }
 @media (max-width: 640px) {
-  .scroll-nav { bottom: 8px; }
+  .scroll-nav-slot.is-start { display: none; } /* no room beside the mascot */
 }
+/* No strip to sit in, or something else is using it */
+.main-panel:has(.no-mascot) .scroll-nav { bottom: 10px; }
+.main-panel:has(.quota-popover, .error-message, .rate-limit-banner) .scroll-nav { visibility: hidden; }
 .chat-column,
 .input-area {
   @apply mx-auto w-full;

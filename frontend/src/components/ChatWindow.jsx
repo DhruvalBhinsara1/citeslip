@@ -168,7 +168,8 @@ export default function ChatWindow({
   const scrollRef = useRef(null)
   const end = useRef(null)
   const latestMessageRef = useRef(null)
-  const stickToBottom = useRef(true)
+  const stickToBottom = useRef(true) // following the newest answer, until the reader scrolls up
+  const lastTop = useRef(0)
   const scrollRaf = useRef(null)
   const prevState = useRef({ activeId, count: messages.length, waiting: false })
   const [scrollNav, setScrollNav] = useState({
@@ -219,8 +220,12 @@ export default function ChatWindow({
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
     const scrollable = maxScroll > 60
     const atTop = el.scrollTop <= 16
-    const atBottom = maxScroll - el.scrollTop <= 48
-    stickToBottom.current = atBottom
+    const reached = maxScroll - el.scrollTop <= 48
+    // A smooth scroll only moves down, so moving up means the reader did it.
+    if (reached) stickToBottom.current = true
+    else if (el.scrollTop < lastTop.current - 1) stickToBottom.current = false
+    lastTop.current = el.scrollTop
+    const atBottom = reached || stickToBottom.current
 
     const nodes = getTurnNodes()
     const totalTurns = nodes.length
@@ -264,11 +269,12 @@ export default function ChatWindow({
   useEffect(() => {
     const el = scrollRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    let width = el.clientWidth
+    let size = ''
     const observer = new ResizeObserver(() => {
-      // Opening the document viewer rewraps the chat; stay at the newest answer if that's where we were.
-      if (el.clientWidth !== width && stickToBottom.current) el.scrollTop = el.scrollHeight
-      width = el.clientWidth
+      // The viewer, the voice controls and the banner all resize the chat. Keep the newest answer in view.
+      const now = `${el.clientWidth}x${el.clientHeight}`
+      if (stickToBottom.current) el.scrollTo({ top: el.scrollHeight, behavior: now === size ? 'smooth' : 'instant' })
+      size = now
       updateScrollState(false)
     })
     observer.observe(el)
@@ -300,6 +306,7 @@ export default function ChatWindow({
         if (stickToBottom.current) {
           const msgHeight = latestMessageRef.current.getBoundingClientRect().height
           if (autoScrollLong && msgHeight > container.clientHeight * 0.85) {
+            stickToBottom.current = false // a long answer opens at its first line
             latestMessageRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' })
           } else {
             end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })

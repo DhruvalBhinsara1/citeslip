@@ -83,10 +83,10 @@ async function request(path, body, signal, options) {
   return parseResponse(response, options)
 }
 
-export async function transcribe(audio, signal) {
+export async function transcribe(audio, filenames, signal) {
   let response
   try {
-    response = await fetch(API_URL + '/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.type }, body: audio, signal })
+    response = await fetch(API_URL + '/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.type, 'X-Expected-Words': encodeURIComponent(filenames.join(', ').slice(0, 300)) }, body: audio, signal })
   } catch (error) {
     if (error.name === 'AbortError') throw error
     throw new Error('Could not reach CiteSlip. Check your connection and try again.')

@@ -654,7 +654,7 @@ export default function App() {
       })
       if (!current()) return
       setVoice({ state: 'Writing it down', active: true })
-      const question = audio && await transcribe(audio, signal)
+      const question = audio && await transcribe(audio, documents.map((doc) => doc.filename), signal)
       if (!current()) return
       if (!question) return stopVoice('I didn’t hear a question. Check your microphone and try again.')
       setVoice({ state: 'Thinking', active: true })

@@ -19,13 +19,13 @@ const groqSays = (body, status = 200, headers = {}) => () => new Response(JSON.s
   status, headers: { 'x-ratelimit-limit-requests': '100', 'x-ratelimit-remaining-requests': '98', ...headers },
 })
 let visitor = 0
-async function post({ env = {}, origin = 'https://x.test', type = 'audio/webm;codecs=opus', size = 4000, groq = groqSays(heard(' PRIVATE words')), ip = `192.0.2.${++visitor}` } = {}) {
+async function post({ env = {}, words, origin = 'https://x.test', type = 'audio/webm;codecs=opus', size = 4000, groq = groqSays(heard(' PRIVATE words')), ip = `192.0.2.${++visitor}` } = {}) {
   const real = globalThis.fetch
   const sent = []
   const waiting = []
   globalThis.fetch = async (url, init) => { sent.push({ url, init }); return groq() }
   try {
-    const headers = { 'CF-Connecting-IP': ip, 'Content-Type': type, 'Content-Length': String(size), ...(origin && { Origin: origin }) }
+    const headers = { 'CF-Connecting-IP': ip, 'Content-Type': type, 'Content-Length': String(size), ...(origin && { Origin: origin }), ...(words !== undefined && { 'X-Expected-Words': words }) }
     const res = await worker.fetch(new Request('https://x.test/api/transcribe', { method: 'POST', headers, body: new Uint8Array(size) }), { GROQ_API_KEY: 'gsk_secret', ...env }, { waitUntil: (p) => waiting.push(p) })
     await Promise.all(waiting)
     return { status: res.status, body: await res.json(), headers: res.headers, sent }
@@ -54,6 +54,23 @@ test('one visitor gets six voice questions a minute', async () => {
   const seen = []
   for (let i = 0; i < 7; i += 1) seen.push((await post({ ip: '192.0.2.250' })).status)
   assert.deepEqual(seen, [200, 200, 200, 200, 200, 200, 429])
+})
+
+test('speech is written in English, with the spelling of the file names', async () => {
+  const form = (r) => r.sent[0].init.body
+  const named = form(await post({ words: encodeURIComponent('Mastering_FastAPI_with_Python.pdf, बारिश-guide.docx') }))
+  assert.equal(named.get('language'), 'en')
+  assert.equal(named.get('prompt'), 'Mastering FastAPI with Python, बारिश guide')
+  assert.equal(form(await post()).get('prompt'), null)
+  assert.equal(form(await post({ words: '%E0%A4%A' })).get('prompt'), null)
+  assert.ok(form(await post({ words: 'a'.repeat(5000) })).get('prompt').length <= 200)
+})
+
+test('noise that only repeats a file name is not a question', () => {
+  const words = 'Mastering FastAPI with Python'
+  assert.equal(spokenText(heard(' Mastering FastAPI.'), words), '')
+  assert.equal(spokenText(heard(' FastAPI'), words), 'FastAPI')
+  assert.equal(spokenText(heard(' What is FastAPI?'), words), 'What is FastAPI?')
 })
 
 test('silence and unsure guesses are not questions', () => {
