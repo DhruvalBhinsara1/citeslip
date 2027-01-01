@@ -2,7 +2,7 @@
 
 # CiteSlip
 
-**Ask questions across your PDFs, slides, Word docs, Apple Pages, and notes. Get cited answers straight to the page or slide.**
+**Ask questions across your PDFs, slides, Word docs, Apple Pages, and notes. Every answer shows the page or slide it came from.**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-citeslip.ai--mcp--server.workers.dev-FE5E2A?style=flat-square)](https://citeslip.ai-mcp-server.workers.dev)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-dhruvalbhinsara-FE5E2A?style=flat-square&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/dhruvalbhinsara)
@@ -12,9 +12,9 @@
 
 <br />
 
-<img src="docs/assets/demo-rag.gif" alt="CiteSlip live demo: upload study notes, ask a question, view cited Markdown reply, open side-by-side preview, and switch to dark mode" width="100%" />
+<img src="docs/assets/demo-rag.gif" alt="CiteSlip demo: add the sample PDF, ask a question, open the cited page beside the chat, and switch to dark mode" width="100%" />
 
-<p><sub>End-to-end demo recorded on <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a> using original CSE 6th-Sem Distributed Systems notes (no server-side file storage).</sub></p>
+<p><sub>Recorded on the live site, <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a>, with its built-in sample PDF.</sub></p>
 
 </div>
 
@@ -22,7 +22,7 @@
 
 ## Why CiteSlip
 
-Reading across long PDFs, slide decks, and study notes is slow, and answers without references are hard to trust. CiteSlip grounds every answer in the passages you upload and links each citation directly back to the exact page or slide.
+Reading across long PDFs, slide decks, and study notes is slow, and answers without references are hard to trust. CiteSlip answers from the files you add, and each citation opens the page or slide it came from.
 
 In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**. The Cloudflare Worker stores zero files and zero transcripts. It keeps only usage totals for the site's own Groq key (questions and tokens per half hour), with no questions, IP addresses, or visitor IDs. The owner sees them at `/admin`, which stays off until the `ADMIN_PASSWORD` secret is set.
 
@@ -35,16 +35,16 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 | **Multi-format uploads** | `.pdf`, `.pptx` (with speaker notes), `.docx`, `.pages` (preview PDF or legacy XML), `.odt`, `.odp`, `.ods`, `.rtf`, `.html`, `.md`, `.txt`, `.csv`, `.json`, and code files |
 | **Browser-private cloud mode** | Files are parsed locally (`pdf.js`, `JSZip`, XML/HTML parsers), stored in `IndexedDB`, and ranked with BM25 |
 | **Local voice & vector mode** | FastAPI, LangChain, `all-MiniLM-L6-v2` embeddings, ChromaDB, LiveKit Agents, Silero VAD, Groq Whisper, and Piper TTS |
-| **Inline document preview** | Click any citation pill to jump to that PDF page (`#page=N`) or extracted slide/page view |
+| **Inline document preview** | Click a citation to open that PDF page, or the extracted slide or page, beside the chat |
 | **Command Palette & Settings** | `⌘K` / `Ctrl+K` quick jump, `⌘,` / `Ctrl+,` settings for typography, layout widths, your own AI key, MCP servers, and Markdown/JSON chat backup |
 | **6-step interactive tour** | Skippable spotlight walkthrough on first visit; replay anytime from `⌘K` or `Settings → Study & Keys` |
-| **Persistent preferences** | Theme, font size, font style, spacing, widths, sidebar state, `Sources` state, and saved chats survive hard reloads without flashing |
+| **Persistent preferences** | Theme, font size, font style, spacing, widths, sidebar and `Files` list state, and saved chats survive hard reloads without flashing |
 
 ## Interactive Demo &amp; Tour
 
 <div align="center">
-  <img src="docs/assets/demo-features.gif" alt="CiteSlip interactive 6-step product tour, Command Palette, Workspace Settings, and MCP JSON config manager" width="100%" />
-  <p><sub>6-step spotlight tour, ⌘K Command Palette, layout settings, and MCP servers.</sub></p>
+  <img src="docs/assets/demo-features.gif" alt="CiteSlip tour, search, settings and MCP servers" width="100%" />
+  <p><sub>The tour, ⌘K search, settings, and MCP servers.</sub></p>
 </div>
 
 ## Screenshots
