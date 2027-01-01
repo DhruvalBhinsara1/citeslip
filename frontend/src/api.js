@@ -33,7 +33,15 @@ async function parseResponse(response) {
     throw new Error('Received an unexpected response from the backend.')
   }
   if (!response.ok) {
-    throw new Error(typeof data?.detail === 'string' ? data.detail : 'The request could not be completed.')
+    let message = typeof data?.detail === 'string' ? data.detail : 'The request could not be completed.'
+    if (response.status === 429 && !/\bsecond|\bminute/i.test(message)) {
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      if (Number.isFinite(retryAfter) && retryAfter > 0) {
+        const secs = Math.ceil(retryAfter)
+        message = `${message} Try again in ${secs} second${secs === 1 ? '' : 's'}.`
+      }
+    }
+    throw new Error(message)
   }
   if (!data || typeof data !== 'object') {
     throw new Error('Received an unexpected response from the backend.')

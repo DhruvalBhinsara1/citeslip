@@ -8,23 +8,157 @@ const SECURITY_HEADERS = {
   'Permissions-Policy': 'microphone=(self)',
 }
 
+const API_JSON_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+}
+
+const MAX_CHAT_BODY_BYTES = 65536
+const FALLBACK_MAX_KEYS = 512
+const fallbackBuckets = new Map()
+
+function getClientIp(request) {
+  const cfIp = request.headers.get('CF-Connecting-IP')
+  if (cfIp) return cfIp.trim().slice(0, 64)
+  const xff = request.headers.get('X-Forwarded-For')
+  if (xff) return xff.split(',')[0].trim().slice(0, 64) || 'unknown'
+  return 'unknown'
+}
+
+function checkFallbackWindow(key, limit, periodSeconds) {
+  const now = Date.now()
+  const cutoff = now - periodSeconds * 1000
+  let hits = fallbackBuckets.get(key)
+  if (!hits) {
+    if (fallbackBuckets.size >= FALLBACK_MAX_KEYS) {
+      for (const [k, list] of fallbackBuckets) {
+        if (!list.length || list[list.length - 1] <= cutoff) fallbackBuckets.delete(k)
+      }
+      if (fallbackBuckets.size >= FALLBACK_MAX_KEYS) {
+        fallbackBuckets.delete(fallbackBuckets.keys().next().value)
+      }
+    }
+    hits = []
+    fallbackBuckets.set(key, hits)
+  }
+  while (hits.length && hits[0] <= cutoff) hits.shift()
+  if (hits.length >= limit) {
+    return { success: false, retryAfter: Math.max(1, Math.ceil((hits[0] + periodSeconds * 1000 - now) / 1000)) }
+  }
+  hits.push(now)
+  return { success: true, retryAfter: 0 }
+}
+
+async function enforceLimit(limiter, key, fallbackLimit, periodSeconds) {
+  if (limiter && typeof limiter.limit === 'function') {
+    const { success } = await limiter.limit({ key })
+    return { success, retryAfter: periodSeconds }
+  }
+  return checkFallbackWindow(key, fallbackLimit, periodSeconds)
+}
+
+function rateLimited(detail, retryAfter, scope) {
+  return new Response(JSON.stringify({ detail }), {
+    status: 429,
+    headers: {
+      ...API_JSON_HEADERS,
+      'Retry-After': String(Math.max(1, Math.ceil(retryAfter))),
+      'X-RateLimit-Scope': scope,
+    },
+  })
+}
+
+function isForeignOrigin(request, url) {
+  const origin = request.headers.get('Origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).origin !== url.origin
+  } catch {
+    return true
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
 
-    if (url.pathname === '/api/health' && request.method === 'GET') {
-      return healthGet({ request, env })
-    }
-    if (url.pathname === '/api/chat' && request.method === 'POST') {
-      return chatPost({ request, env })
-    }
     if (url.pathname.startsWith('/api/')) {
+      const ip = getClientIp(request)
+
+      if (url.pathname === '/api/health' && request.method === 'GET') {
+        const readCheck = await enforceLimit(env.API_READ_LIMITER, `read:${ip}`, 30, 60)
+        if (!readCheck.success) {
+          return rateLimited(
+            `Too many requests. Try again in ${readCheck.retryAfter} seconds.`,
+            readCheck.retryAfter,
+            'read',
+          )
+        }
+        return healthGet({ request, env })
+      }
+
+      if (url.pathname === '/api/chat' && request.method === 'POST') {
+        if (isForeignOrigin(request, url)) {
+          return new Response(JSON.stringify({ detail: 'Cross-origin requests are not allowed.' }), {
+            status: 403,
+            headers: API_JSON_HEADERS,
+          })
+        }
+
+        const contentLength = Number(request.headers.get('Content-Length') || 0)
+        if (Number.isFinite(contentLength) && contentLength > MAX_CHAT_BODY_BYTES) {
+          return new Response(JSON.stringify({ detail: 'Request payload is too large (max 64 KB).' }), {
+            status: 413,
+            headers: API_JSON_HEADERS,
+          })
+        }
+
+        const burst = await enforceLimit(env.CHAT_BURST_LIMITER, `chat-burst:${ip}`, 5, 10)
+        if (!burst.success) {
+          return rateLimited(
+            `You're sending questions a bit fast. Try again in ${burst.retryAfter} seconds.`,
+            burst.retryAfter,
+            'burst',
+          )
+        }
+
+        const minute = await enforceLimit(env.CHAT_MINUTE_LIMITER, `chat-min:${ip}`, 15, 60)
+        if (!minute.success) {
+          return rateLimited(
+            `Rate limit reached (15 questions/minute). Try again in ${minute.retryAfter} seconds.`,
+            minute.retryAfter,
+            'minute',
+          )
+        }
+
+        const hasCustomKey = Boolean((request.headers.get('X-Groq-Key') || '').trim())
+        if (!hasCustomKey) {
+          const global = await enforceLimit(env.CHAT_GLOBAL_LIMITER, 'chat-global', 60, 60)
+          if (!global.success) {
+            return rateLimited(
+              `CiteSlip is busy right now. Try again in ${global.retryAfter} seconds.`,
+              global.retryAfter,
+              'global',
+            )
+          }
+        }
+
+        return chatPost({ request, env })
+      }
+
+      const apiCheck = await enforceLimit(env.API_READ_LIMITER, `api:${ip}`, 30, 60)
+      if (!apiCheck.success) {
+        return rateLimited(
+          `Too many requests. Try again in ${apiCheck.retryAfter} seconds.`,
+          apiCheck.retryAfter,
+          'api',
+        )
+      }
+
       return new Response(JSON.stringify({ detail: 'Not found.' }), {
         status: 404,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff',
-        },
+        headers: API_JSON_HEADERS,
       })
     }
 

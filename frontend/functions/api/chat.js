@@ -93,13 +93,16 @@ function orderLostInMiddle(excerpts) {
   return [...start, ...end.reverse()]
 }
 
-function jsonResponse(body, status = 200) {
+const MAX_BODY_BYTES = 65536
+
+function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...extraHeaders,
     },
   })
 }
@@ -140,9 +143,18 @@ function decodeAnswer(rawContent, excerpts) {
 }
 
 export async function onRequestPost({ request, env }) {
+  const contentLength = Number(request.headers.get('Content-Length') || 0)
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return jsonResponse({ detail: 'Request payload is too large (max 64 KB).' }, 413)
+  }
+
   let body
   try {
-    body = await request.json()
+    const raw = await request.text()
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return jsonResponse({ detail: 'Request payload is too large (max 64 KB).' }, 413)
+    }
+    body = JSON.parse(raw)
   } catch {
     return jsonResponse({ detail: 'Invalid JSON request body.' }, 400)
   }
@@ -230,7 +242,12 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (groqRes.status === 429) {
-    return jsonResponse({ detail: "Groq's chat rate limit was reached. Try again in a moment." }, 429)
+    const rawRetry = Number(groqRes.headers.get('Retry-After'))
+    const retryAfter = Number.isFinite(rawRetry) && rawRetry > 0 ? Math.min(300, Math.ceil(rawRetry)) : 0
+    const detail = retryAfter
+      ? `Groq's chat rate limit was reached. Try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+      : "Groq's chat rate limit was reached. Try again in a moment."
+    return jsonResponse({ detail }, 429, retryAfter ? { 'Retry-After': String(retryAfter) } : {})
   }
   if (groqRes.status === 401 || groqRes.status === 403) {
     return jsonResponse({ detail: 'Groq rejected the API key. Check your key and try again.' }, 503)

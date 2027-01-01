@@ -92,6 +92,7 @@ flowchart LR
 - **XML-delimited context locking** (`<retrieved_excerpts>`, `<recent_conversation>`, `<untrusted_user_question>`) with `<`, `>`, and `&` escaping and lost-in-the-middle excerpt ordering (`[1, 3, 4, 2]`).
 - **Pre-LLM guardrails** block direct prompt-injection, system-prompt probing, and verbatim context-extraction requests.
 - **Output guardrails** validate JSON schema and excerpt IDs, detect echoed prompt markers, and redact API keys, bearer tokens, private keys, and SSN patterns with `[REDACTED]`.
+- **Rate limiting & request caps** enforce Cloudflare Workers `ratelimits` bindings on `/api/chat` (`5/10s` burst, `15/60s` per IP, `60/60s` global on the shared key) and `/api/*` (`30/60s`), `64 KB` body caps, same-origin checks, `Retry-After` pass-through on Groq `429`s, and thread-safe sliding-window limits in the local FastAPI backend.
 - **Safe static delivery** with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and `text/plain` serving for uploaded HTML/text files.
 
 ## Quick start

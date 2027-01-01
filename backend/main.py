@@ -2,10 +2,12 @@ import asyncio
 import json
 import logging
 import re
+from collections import deque
 from contextlib import suppress
 from datetime import timedelta
 from math import ceil, isfinite
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from urllib.parse import unquote
 from uuid import uuid4
@@ -38,6 +40,64 @@ from rag import ask_question
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 UNSAFE_FILENAME_CHARS = re.compile(r'[^\w.\- ()]+')
+
+
+class SlidingWindowLimiter:
+    """Thread-safe in-memory sliding-window rate limiter with bounded key storage."""
+
+    def __init__(self, limit: int, window_seconds: float, max_keys: int = 1024):
+        self.limit = limit
+        self.window = window_seconds
+        self.max_keys = max_keys
+        self._lock = Lock()
+        self._buckets: dict[str, deque[float]] = {}
+
+    def check(self, key: str) -> int:
+        now = monotonic()
+        cutoff = now - self.window
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is None:
+                if len(self._buckets) >= self.max_keys:
+                    stale = [k for k, q in self._buckets.items() if not q or q[-1] <= cutoff]
+                    for k in stale:
+                        del self._buckets[k]
+                    if len(self._buckets) >= self.max_keys:
+                        self._buckets.pop(next(iter(self._buckets)))
+                bucket = deque()
+                self._buckets[key] = bucket
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= self.limit:
+                return max(1, ceil(bucket[0] + self.window - now))
+            bucket.append(now)
+            return 0
+
+
+_CHAT_BURST_LIMITER = SlidingWindowLimiter(limit=6, window_seconds=10)
+_CHAT_MINUTE_LIMITER = SlidingWindowLimiter(limit=20, window_seconds=60)
+_UPLOAD_LIMITER = SlidingWindowLimiter(limit=10, window_seconds=60)
+_VOICE_LIMITER = SlidingWindowLimiter(limit=6, window_seconds=60)
+_MUTATE_LIMITER = SlidingWindowLimiter(limit=20, window_seconds=60)
+_READ_LIMITER = SlidingWindowLimiter(limit=60, window_seconds=60)
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client and request.client.host else "unknown"
+
+
+def _enforce_rate_limit(request: Request, *checks: tuple[SlidingWindowLimiter, str]):
+    client = _client_key(request)
+    for limiter, label in checks:
+        retry_after = limiter.check(f"{label}:{client}")
+        if retry_after > 0:
+            delay = f"{retry_after} second{'s' if retry_after != 1 else ''}"
+            raise HTTPException(
+                429,
+                f"Too many requests. Try again in {delay}.",
+                headers={"Retry-After": str(retry_after), "X-RateLimit-Scope": label},
+            )
+
 
 app = FastAPI(title="Voice RAG Assistant")
 app.add_middleware(
@@ -77,7 +137,8 @@ def rate_limit_response():
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
+    _enforce_rate_limit(request, (_READ_LIMITER, "read"))
     return {
         "status": "ok",
         "groq_configured": bool(GROQ_API_KEY),
@@ -112,12 +173,14 @@ def _safe_doc_name(raw_name):
 
 
 @app.get("/documents")
-def documents():
+def documents(request: Request):
+    _enforce_rate_limit(request, (_READ_LIMITER, "read"))
     return {"documents": _public_documents()}
 
 
 @app.get("/documents/{filename}/file")
-def document_file(filename: str):
+def document_file(filename: str, request: Request):
+    _enforce_rate_limit(request, (_READ_LIMITER, "read"))
     safe_name = _safe_doc_name(filename)
     target = (DATA_DIR / safe_name).resolve()
     if target.parent != DATA_DIR.resolve() or not target.is_file():
@@ -137,7 +200,8 @@ def document_file(filename: str):
 
 
 @app.get("/documents/{filename}/text")
-async def document_text(filename: str):
+async def document_text(filename: str, request: Request):
+    _enforce_rate_limit(request, (_READ_LIMITER, "read"))
     safe_name = _safe_doc_name(filename)
     target = (DATA_DIR / safe_name).resolve()
     if target.parent != DATA_DIR.resolve() or not target.is_file():
@@ -155,6 +219,7 @@ async def document_text(filename: str):
 
 @app.post("/documents/upload")
 async def upload_document(request: Request):
+    _enforce_rate_limit(request, (_UPLOAD_LIMITER, "upload"))
     filename = _safe_doc_name(request.headers.get("x-filename", ""))
     suffix = Path(filename).suffix.lower()
     content_length = request.headers.get("content-length")
@@ -206,7 +271,8 @@ async def upload_document(request: Request):
 
 
 @app.delete("/documents/{filename}")
-async def remove_document(filename: str):
+async def remove_document(filename: str, request: Request):
+    _enforce_rate_limit(request, (_MUTATE_LIMITER, "delete"))
     safe_name = _safe_doc_name(filename)
     try:
         removed = await asyncio.to_thread(delete_document, safe_name)
@@ -218,13 +284,19 @@ async def remove_document(filename: str):
 
 
 @app.get("/about")
-def about():
+def about(request: Request):
+    _enforce_rate_limit(request, (_READ_LIMITER, "read"))
     return {"sections": read_app_guide()}
 
 
 @app.post("/chat")
 async def chat(body: ChatRequest, request: Request):
     global groq_retry_at
+    _enforce_rate_limit(
+        request,
+        (_CHAT_BURST_LIMITER, "chat-burst"),
+        (_CHAT_MINUTE_LIMITER, "chat-minute"),
+    )
     if not body.question.strip():
         raise HTTPException(422, "Enter a question.")
     require_groq()
@@ -262,13 +334,15 @@ async def chat(body: ChatRequest, request: Request):
 
 
 @app.post("/session/reset")
-async def reset_session(body: SessionRequest):
+async def reset_session(body: SessionRequest, request: Request):
+    _enforce_rate_limit(request, (_MUTATE_LIMITER, "reset"))
     await reset(body.session_id)
     return {"status": "ok"}
 
 
 @app.post("/livekit/token")
-async def voice_token(body: SessionRequest):
+async def voice_token(body: SessionRequest, request: Request):
+    _enforce_rate_limit(request, (_VOICE_LIMITER, "voice"))
     require_groq()
     if not voice_model_available():
         raise HTTPException(503, "The Piper voice files are missing. See the README for setup.")
