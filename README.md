@@ -12,9 +12,9 @@
 
 <br />
 
-<img src="docs/assets/demo-rag.gif" alt="CiteSlip demo: add the sample PDF, ask a question, open the cited page beside the chat, and switch to dark mode" width="100%" />
+<img src="docs/assets/demo-rag.gif" alt="CiteSlip demo: add the sample PDF, ask a question by voice, open the cited page beside the chat, and switch to dark mode" width="100%" />
 
-<p><sub>Recorded on the live site, <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a>, with its built-in sample PDF.</sub></p>
+<p><sub>Recorded on the live site, <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a>, with its built-in sample PDF. The question is asked out loud, and the mascot reads the answer back.</sub></p>
 
 </div>
 
@@ -44,8 +44,8 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 ## Interactive Demo &amp; Tour
 
 <div align="center">
-  <img src="docs/assets/demo-features.gif" alt="CiteSlip tour, search, settings and MCP servers" width="100%" />
-  <p><sub>The tour, ⌘K search, settings, and MCP servers.</sub></p>
+  <img src="docs/assets/demo-features.gif" alt="CiteSlip tour, search, settings with the reading voice, and MCP servers" width="100%" />
+  <p><sub>The tour, ⌘K search, settings (including the reading voice), and MCP servers.</sub></p>
 </div>
 
 ## Screenshots
