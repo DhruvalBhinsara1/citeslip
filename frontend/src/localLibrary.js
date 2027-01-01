@@ -221,7 +221,8 @@ async function extractPdfBytes(bytes) {
       if (text) pages.push({ page: num, text })
     }
   } finally {
-    await doc.destroy().catch(() => {})
+    // pdf.js 6 closes documents through the loading task; the document itself has no destroy().
+    await loadingTask.destroy().catch(() => {})
   }
   return pages
 }
