@@ -7,6 +7,7 @@ import {
   retrieveLocalExcerpts,
   uploadLocalDocument,
 } from './localLibrary'
+import { askWithOwnKey } from './ownKey'
 import { syncQuotaFromHeaders } from './rateQuota'
 
 export const IS_BROWSER_MODE = import.meta.env.VITE_STORAGE_MODE === 'browser'
@@ -163,15 +164,17 @@ export async function getAbout(signal) {
   return request('/about', null, signal)
 }
 
-export async function ask(question, sessionId, signal) {
+export async function ask(question, sessionId, signal, { own, ...tools } = {}) {
   if (IS_BROWSER_MODE) {
     const recent = browserHistory.get(sessionId) || []
     const excerpts = await retrieveLocalExcerpts(question, recent)
-    const result = await request('/api/chat', {
-      question,
-      excerpts,
-      recent_conversation: recent,
-    }, signal, { trackQuota: true })
+    const result = own
+      ? await askWithOwnKey(own, { question, excerpts, recent }, { ...tools, signal })
+      : await request('/api/chat', {
+        question,
+        excerpts,
+        recent_conversation: recent,
+      }, signal, { trackQuota: true })
     pushBrowserTurn(sessionId, question, result.answer)
     return result
   }
@@ -191,4 +194,23 @@ export const getVoiceToken = (sessionId, signal) => {
     return Promise.reject(new Error('Voice mode requires the local LiveKit + Piper server. Use text chat here; your files stay in this browser.'))
   }
   return request('/livekit/token', { session_id: sessionId }, signal)
+}
+
+// Questions the whole site has left today. Only the hosted app shares a limit.
+export async function getSharedLimits() {
+  if (!IS_BROWSER_MODE) return null
+  try {
+    const response = await fetch('/api/limits')
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+export const SAMPLE_NAME = 'Rainwater guide.pdf'
+
+export async function getSampleFile() {
+  const response = await fetch('/sample.pdf')
+  if (!response.ok) throw new ApiError('The sample could not be loaded. Try again.', { status: response.status })
+  return new File([await response.blob()], SAMPLE_NAME, { type: 'application/pdf' })
 }

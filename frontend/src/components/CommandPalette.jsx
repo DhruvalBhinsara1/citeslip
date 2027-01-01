@@ -6,6 +6,7 @@ import {
   Info,
   MessageSquare,
   Moon,
+  KeyRound,
   Plug,
   Plus,
   Search,
@@ -69,7 +70,8 @@ export default function CommandPalette({
       { id: 'act-upload', group: 'Actions', label: 'Upload PDF', hint: 'Index local file', icon: Upload, run: onUploadPdf, disabled: resetting },
       { id: 'act-theme', group: 'Actions', label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, icon: theme === 'dark' ? Sun : Moon, run: onToggleTheme },
       { id: 'act-settings', group: 'Actions', label: 'Settings', hint: 'Customize workspace · ⌘,', icon: Settings, run: () => onOpenSettings?.('workspace') },
-      { id: 'act-mcp', group: 'Actions', label: 'Import MCP servers', hint: 'Manage MCP JSON', icon: Plug, run: () => onOpenSettings?.('mcp') },
+      { id: 'act-mcp', group: 'Actions', label: 'Connect MCP servers', hint: 'Tools for your answers', icon: Plug, run: () => onOpenSettings?.('mcp') },
+      { id: 'act-key', group: 'Actions', label: 'Use your own AI key', hint: 'Groq, OpenAI, Gemini and more', icon: KeyRound, run: () => onOpenSettings?.('ai') },
       { id: 'act-tour', group: 'Actions', label: 'Take interactive tour', hint: '6-step walkthrough', icon: Compass, run: () => onStartTour?.() },
       { id: 'act-about', group: 'Actions', label: 'About CiteSlip', hint: 'App guide', icon: Info, run: onOpenAbout },
     ].filter((item) => match(item.label) || match(item.hint || ''))

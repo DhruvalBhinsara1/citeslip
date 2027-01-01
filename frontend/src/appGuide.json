@@ -5,11 +5,11 @@
   },
   {
     "title": "How your files stay private",
-    "body": "When deployed, CiteSlip stores uploaded files and extracted text in your browser's IndexedDB, not on a shared server disk. Deleting a file removes it from your browser right away. When you ask a question, only the top matched excerpts and your question go to Groq over HTTPS to write the answer."
+    "body": "When deployed, CiteSlip stores uploaded files and extracted text in your browser's IndexedDB, not on a shared server disk. Deleting a file removes it from your browser right away. When you ask a question, only the top matched excerpts and your question go to Groq over HTTPS to write the answer. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
   },
   {
     "title": "How to use chat",
-    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to open the Command Palette for quick actions, sources, recent chats, and 50 searchable prompts. Cmd/Ctrl+, opens Settings to customize font size, line spacing, width, sidebar size, MCP configs, and exports."
+    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to open the Command Palette for quick actions, sources, recent chats, and 50 searchable prompts. Cmd/Ctrl+, opens Settings to customize font size, line spacing, width, sidebar size, your own AI key, MCP servers, and exports. CiteSlip has a free daily number of questions that everyone shares. With your own key from Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service, your own limits apply, and connected MCP servers can help with answers. CiteSlip asks before it uses a tool."
   },
   {
     "title": "How to use voice",
@@ -25,7 +25,7 @@
   },
   {
     "title": "Memory, privacy, and security",
-    "body": "Chat history, workspace preferences, and MCP configs are saved in your browser and survive reloading. Uploads are sanitized for invisible control characters. Prompts use XML-delimited context locking, lost-in-the-middle excerpt ordering, direct prompt-injection and verbatim-extraction blocking, and automatic output redaction for common API keys, tokens, and SSNs."
+    "body": "Chat history, workspace preferences, and MCP servers are saved in your browser and survive reloading. Uploads are sanitized for invisible control characters. Prompts use XML-delimited context locking, lost-in-the-middle excerpt ordering, direct prompt-injection and verbatim-extraction blocking, and automatic output redaction for common API keys, tokens, and SSNs."
   },
   {
     "title": "Built by",

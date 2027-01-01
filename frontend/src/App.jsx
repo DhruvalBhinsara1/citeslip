@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BookOpen, Clock, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
 import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
-import { ask, deleteDocument, getVoiceToken, listDocuments, resetSession, uploadDocument } from './api'
+import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, listDocuments, resetSession, SAMPLE_NAME, uploadDocument } from './api'
+import ToolApproval from './components/ToolApproval'
+import { createMcpClient } from './mcp'
+import { loadOwnKey, OWN_KEY_STORAGE, saveOwnKey } from './ownKey'
 import About from './components/About'
 import AdSlot from './components/AdSlot'
 import ChatWindow from './components/ChatWindow'
@@ -90,6 +93,7 @@ export default function App() {
   const [rateLimit, setRateLimit] = useState(null)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [quota, setQuota] = useState(() => getQuotaSnapshot())
+  const [shared, setShared] = useState(null)
   const [voiceIssue, setVoiceIssue] = useState('')
   const [voice, setVoice] = useState({ state: 'Disconnected', active: false })
   const [audioBlocked, setAudioBlocked] = useState(false)
@@ -105,6 +109,12 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState(readSettingsTab)
   const [settings, setSettings] = useState(loadSettings)
   const [mcpServers, setMcpServers] = useState(loadMcpServers)
+  const [mcpStatus, setMcpStatus] = useState({})
+  const mcpLinks = useRef(new Map())
+  const [ownKey, setOwnKey] = useState(loadOwnKey)
+  const [toolRequest, setToolRequest] = useState(null)
+  const approvals = useRef(Promise.resolve())
+  const [toolStage, setToolStage] = useState('')
   const [canvasDrag, setCanvasDrag] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [aboutOpenCount, setAboutOpenCount] = useState(0)
@@ -147,6 +157,20 @@ export default function App() {
     }, 1000)
     return () => clearInterval(timer)
   }, [quota.isActive])
+
+  const refreshShared = useCallback(async () => {
+    const next = await getSharedLimits()
+    if (next) setShared(next)
+  }, [])
+
+  useEffect(() => {
+    void refreshShared()
+    const onVisible = () => {
+      if (!document.hidden) void refreshShared()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refreshShared])
 
   const triggerRateLimit = useCallback((failure) => {
     const wait = failure?.retryAfter > 0 ? failure.retryAfter : 10
@@ -207,6 +231,60 @@ export default function App() {
     }
   }, [sidebarOpen])
 
+  const changeOwnKey = useCallback((next) => {
+    const saved = saveOwnKey(next)
+    setOwnKey(saved)
+    return saved
+  }, [])
+
+  const connectMcp = useCallback((server) => {
+    const spec = JSON.stringify([server.url, server.headers])
+    const known = mcpLinks.current.get(server.id)
+    if (known?.spec === spec) return known.link
+    setMcpStatus((prev) => ({ ...prev, [server.id]: { state: 'connecting' } }))
+    const client = createMcpClient(server)
+    const signal = AbortSignal.timeout(30000)
+    const link = client.connect(signal).then(async ({ direct }) => {
+      const tools = await client.listTools(signal)
+      setMcpStatus((prev) => ({ ...prev, [server.id]: { state: 'ready', tools: tools.map((t) => t.title || t.name), direct } }))
+      return { client, tools }
+    }).catch((failure) => {
+      mcpLinks.current.delete(server.id)
+      const error = failure.name === 'TimeoutError' ? 'The server took too long to answer.' : failure.message
+      setMcpStatus((prev) => ({ ...prev, [server.id]: { state: 'error', error } }))
+      throw new Error(error)
+    })
+    mcpLinks.current.set(server.id, { spec, link })
+    return link
+  }, [])
+
+  // The visitor's connected servers that answer right now. One being down shouldn't stop the question.
+  async function readyServers() {
+    const wanted = mcpServers.filter((s) => s.connected && s.enabled && s.transport === 'http')
+    const links = await Promise.allSettled(wanted.map((s) => connectMcp(s)))
+    return wanted.flatMap((server, i) => (links[i].status === 'fulfilled'
+      ? [{ id: server.id, name: server.name, autoRun: server.autoRun, ...links[i].value }]
+      : []))
+  }
+
+  // One question at a time, even if two chats want a tool.
+  const approveTool = useCallback(({ signal, ...request }) => (approvals.current = approvals.current.then(() => new Promise((resolve) => {
+    const answer = (choice) => {
+      signal?.removeEventListener('abort', stop)
+      setToolRequest(null)
+      if (choice === 'always') {
+        request.server.autoRun = true
+        setMcpServers((prev) => prev.map((s) => (s.id === request.server.id ? { ...s, autoRun: true } : s)))
+      }
+      resolve(choice === 'once' || choice === 'always')
+    }
+    const stop = () => answer('no')
+    if (signal?.aborted || request.server.autoRun) return resolve(!signal?.aborted)
+    signal?.addEventListener('abort', stop)
+    setToolRequest({ ...request, answer })
+    return undefined
+  }))), [])
+
   useEffect(() => {
     writeSettingsTab(settingsTab)
   }, [settingsTab])
@@ -217,12 +295,15 @@ export default function App() {
         setTheme('light')
         setSettings({ ...DEFAULT_SETTINGS })
         setMcpServers([])
+        setOwnKey(loadOwnKey())
         return
       }
       if (event.key === THEME_STORAGE_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
         setTheme(event.newValue)
       } else if (event.key === SETTINGS_STORAGE_KEY) {
         setSettings(loadSettings())
+      } else if (event.key === OWN_KEY_STORAGE) {
+        setOwnKey(loadOwnKey())
       } else if (event.key === MCP_STORAGE_KEY) {
         setMcpServers(loadMcpServers())
       } else if (event.key === SIDEBAR_STORAGE_KEY && window.innerWidth > 960) {
@@ -410,6 +491,15 @@ export default function App() {
     }
   }
 
+  async function trySample() {
+    if (uploading) return
+    try {
+      await processUploadFiles([await getSampleFile()])
+    } catch (failure) {
+      setError(failure.message)
+    }
+  }
+
   function handleFileChange(event) {
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
@@ -455,10 +545,14 @@ export default function App() {
     textRequests.current.set(id, controller)
     setError('')
     setPending((previous) => [...previous, id])
-    setQuota(recordChatAttempt())
+    const own = ownKey?.active ? ownKey : null
+    if (!own) setQuota(recordChatAttempt())
     addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question })
 
-    ask(question, id, controller.signal)
+    const answering = own
+      ? readyServers().then((servers) => ask(question, id, controller.signal, { own, servers, approve: approveTool, onStage: setToolStage }))
+      : ask(question, id, controller.signal)
+    answering
       .then(({ answer, sources }) => {
         setQuota(getQuotaSnapshot())
         if (textRequests.current.get(id) === controller) {
@@ -468,10 +562,15 @@ export default function App() {
       .catch((failure) => {
         setQuota(getQuotaSnapshot())
         if (controller.signal.aborted || session.current !== id) return
-        if (failure?.status === 429) triggerRateLimit(failure)
+        if (failure?.status === 429 && !failure.own) triggerRateLimit(failure)
         else setError(failure.message)
       })
-      .finally(() => finishText(id, controller))
+      .finally(() => {
+        setToolStage('')
+        finishText(id, controller)
+        // The server counts a question just after answering it.
+        if (!own) setTimeout(() => void refreshShared(), 1500)
+      })
     return true
   }
 
@@ -753,8 +852,10 @@ export default function App() {
           onPrompt={send} promptsEnabled={!resetting && documents.some((doc) => doc.status === 'indexed')}
           onOpenQuestions={() => questionDialog.current.showModal()}
           onUploadPdf={openUploadPicker} uploading={uploading}
+          onTrySample={trySample} hasSample={documents.some((doc) => doc.filename === SAMPLE_NAME)}
           onOpenSource={handleOpenSource}
           autoScrollLong={settings.autoScrollLong}
+          stage={toolStage}
           showMascot={settings.showMascot} />
         <div className="input-area">
           {rateLimit && cooldownSeconds > 0 && (
@@ -811,6 +912,11 @@ export default function App() {
             blocked={busy || resetting}
             cooldownSeconds={cooldownSeconds}
             quota={quota}
+            shared={shared}
+            onQuotaOpen={refreshShared}
+            ownKey={ownKey}
+            onUseFree={() => changeOwnKey({ ...ownKey, active: false })}
+            onOpenKeySettings={() => openSettings('ai')}
             onSend={send}
             revision={revision}
             mascotMood={mascotMood}
@@ -829,6 +935,7 @@ export default function App() {
           <AdSlot placement="banner" theme={theme} />
         </div>
       </main>
+      <ToolApproval request={toolRequest} onAnswer={(choice) => toolRequest?.answer(choice)} />
       <DocPreview doc={previewDoc} onClose={() => setPreviewDoc(null)} />
       <CommandPalette
         open={paletteOpen}
@@ -863,6 +970,11 @@ export default function App() {
         settings={settings}
         onChangeSettings={setSettings}
         onResetSettings={() => setSettings({ ...DEFAULT_SETTINGS })}
+        ownKey={ownKey}
+        onChangeOwnKey={changeOwnKey}
+        freeLeft={shared?.left ?? null}
+        mcpStatus={mcpStatus}
+        onConnectMcp={connectMcp}
         mcpServers={mcpServers}
         onChangeMcpServers={setMcpServers}
         theme={theme}

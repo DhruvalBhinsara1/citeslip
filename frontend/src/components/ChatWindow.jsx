@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
-  ArrowUpRight,
   BookOpen,
   BookOpenText,
   Check,
@@ -13,9 +12,12 @@ import {
   FileText,
   Mic,
   PenLine,
+  Plug,
   Quote,
   Upload,
 } from 'lucide-react'
+import { IS_BROWSER_MODE } from '../api'
+import HeroDemo from './HeroDemo'
 import { MascotAvatar } from './PixelMascot'
 import MarkdownText from './MarkdownText'
 import { AnswerSkeleton } from './Skeleton'
@@ -27,8 +29,12 @@ const WAIT_STAGES = [
 ]
 
 const prompts = [
-  { title: 'Find the main themes', question: 'What are the main themes in these documents?', icon: BookOpen, tone: 'mist' },
-  { title: 'Explain agentic AI', question: 'What is agentic AI, and how do the documents define it?', icon: Quote, tone: 'peach' },
+  { title: 'Sum up the main points', question: 'What are the main points in these documents?', icon: BookOpen },
+  { title: 'Explain the key terms', question: 'What are the key terms in these documents, and what do they mean?', icon: Quote },
+]
+const samplePrompts = [
+  { title: 'How much can a 100 m² roof collect?', question: 'How much water can a roof of 100 square metres collect?', icon: Quote },
+  { title: 'How do I keep the tank clean?', question: 'How do I keep a rainwater tank clean?', icon: BookOpen },
 ]
 
 const ChatMessage = memo(function ChatMessage({
@@ -98,13 +104,13 @@ const ChatMessage = memo(function ChatMessage({
         <div className="assistant-meta">
           {!!sources?.length && (
             <ul className="sources" aria-label="Sources">
-              {sources.map(({ filename, page, section }, sourceIndex) => {
+              {sources.map(({ filename, page, section, tool }, sourceIndex) => {
                 const isGuide = Boolean(section) || filename === 'CiteSlip app guide'
                 const label = section || (page != null ? `p. ${page}` : 'Source')
-                if (!onOpenSource) {
+                if (!onOpenSource || tool) {
                   return (
                     <li key={`${filename}:${section ?? page}:${sourceIndex}`}>
-                      <FileText size={12} aria-hidden="true" />
+                      {tool ? <Plug size={12} aria-hidden="true" /> : <FileText size={12} aria-hidden="true" />}
                       <span className="source-file">{filename}</span>
                       <span className="source-page">{label}</span>
                     </li>
@@ -152,7 +158,10 @@ export default function ChatWindow({
   onOpenQuestions,
   onUploadPdf,
   uploading,
+  onTrySample,
+  hasSample = false,
   onOpenSource,
+  stage = '',
   autoScrollLong = true,
   showMascot = true,
 }) {
@@ -370,34 +379,42 @@ export default function ChatWindow({
     return (
       <section className="welcome" aria-labelledby="welcome-title">
         <div className="welcome-content">
-          <h1 id="welcome-title">
-            Ask your <em>PDFs.</em>
-          </h1>
-          <p className="welcome-copy">
-            Ask by <mark>text or voice</mark>. Every answer cites its filename and page, or the app guide section.
-          </p>
-          <div className="prompt-list" aria-label="Suggested questions">
-            {promptsEnabled && prompts.map(({ title, question, icon: Icon, tone }) => (
-              <button type="button" className={`prompt tone-${tone}`} key={title} onClick={() => onPrompt(question)}>
-                <Icon size={16} aria-hidden="true" />
-                <span>{title}</span>
-                <ArrowUpRight size={15} className="prompt-arrow" aria-hidden="true" />
-              </button>
-            ))}
-            {!promptsEnabled && onUploadPdf && (
-              <button type="button" className="prompt tone-peach" onClick={onUploadPdf} disabled={uploading}>
-                <Upload size={16} aria-hidden="true" />
-                <span>{uploading ? 'Indexing PDF…' : 'Upload PDF'}</span>
-              </button>
+          <div className="welcome-text">
+            <h1 id="welcome-title">
+              Ask your <em>PDFs.</em>
+            </h1>
+            <p className="welcome-copy">
+              Add a PDF, slides, a Word doc or notes, then ask anything. Every answer shows the <mark>file and page</mark> it came from.
+            </p>
+            {promptsEnabled ? (
+              <div className="prompt-list" aria-label="Suggested questions">
+                {(hasSample ? samplePrompts : prompts).map(({ title, question, icon: Icon }, i) => (
+                  <button type="button" className={`prompt tone-${i ? 'mist' : 'peach'}`} key={title} onClick={() => onPrompt(question)}>
+                    <Icon size={16} aria-hidden="true" />
+                    <span>{title}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="prompt-list">
+                <button type="button" className="prompt tone-peach" onClick={onUploadPdf} disabled={uploading}>
+                  <Upload size={16} aria-hidden="true" />
+                  <span>{uploading ? 'Adding your file…' : 'Add a file'}</span>
+                </button>
+                <button type="button" className="prompt tone-mist" onClick={onTrySample} disabled={uploading}>
+                  <FileText size={16} aria-hidden="true" />
+                  <span>Try a sample PDF</span>
+                </button>
+              </div>
             )}
-            {!promptsEnabled && onOpenQuestions && (
-              <button type="button" className="prompt tone-mist" onClick={onOpenQuestions}>
-                <BookOpen size={16} aria-hidden="true" />
-                <span>Browse sample questions</span>
-                <ArrowUpRight size={15} className="prompt-arrow" aria-hidden="true" />
-              </button>
+            {!promptsEnabled && (
+              <p className="welcome-note">
+                {IS_BROWSER_MODE && 'Free, no account. Your files stay in this browser. '}
+                <button type="button" onClick={onOpenQuestions}>See example questions</button>
+              </p>
             )}
           </div>
+          <HeroDemo />
         </div>
       </section>
     )
@@ -434,8 +451,8 @@ export default function ChatWindow({
               )}
               <div className="assistant-body">
                 <AnswerSkeleton
-                  stageLabel={WAIT_STAGES[waitStage].label}
-                  StageIcon={WAIT_STAGES[waitStage].icon}
+                  stageLabel={stage || WAIT_STAGES[waitStage].label}
+                  StageIcon={stage ? Plug : WAIT_STAGES[waitStage].icon}
                 />
               </div>
             </div>

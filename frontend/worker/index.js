@@ -1,5 +1,8 @@
 import { onRequestPost as chatPost } from '../functions/api/chat.js'
 import { onRequestGet as healthGet } from '../functions/api/health.js'
+import { adminRoute } from './admin.js'
+import { relayMcp } from './mcpRelay.js'
+import { readLeft, recordUsage } from './usage.js'
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -107,7 +110,7 @@ function isForeignOrigin(request, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
 
     if (url.pathname.startsWith('/api/')) {
@@ -161,20 +164,20 @@ export default {
           )
         }
 
-        const hasCustomKey = Boolean((request.headers.get('X-Groq-Key') || '').trim())
-        if (!hasCustomKey) {
-          const global = await enforceLimit(env.CHAT_GLOBAL_LIMITER, 'chat-global', 60, 60)
-          if (!global.success) {
-            return rateLimited(
-              `CiteSlip is busy right now. Try again in ${global.retryAfter} seconds.`,
-              global.retryAfter,
-              'global',
-              CHAT_POLICY_HEADERS,
-            )
-          }
+        const global = await enforceLimit(env.CHAT_GLOBAL_LIMITER, 'chat-global', 60, 60)
+        if (!global.success) {
+          return rateLimited(
+            `CiteSlip is busy right now. Try again in ${global.retryAfter} seconds.`,
+            global.retryAfter,
+            'global',
+            CHAT_POLICY_HEADERS,
+          )
         }
 
-        const chatRes = await chatPost({ request, env })
+        const onGroq = (call) => ctx.waitUntil(
+          recordUsage(env.USAGE_DB, call).catch((error) => console.error('usage not recorded', error)),
+        )
+        const chatRes = await chatPost({ request, env, onGroq })
         return withHeaders(chatRes, {
           ...CHAT_POLICY_HEADERS,
           ...(minute.remaining !== null ? {
@@ -182,6 +185,18 @@ export default {
             'X-RateLimit-Reset': String(minute.resetIn),
           } : {}),
         })
+      }
+
+      if (url.pathname === '/api/mcp' && request.method === 'POST') {
+        const check = await enforceLimit(env.MCP_LIMITER, `mcp:${ip}`, 40, 60)
+        if (!check.success) {
+          return rateLimited('Too many tool requests. Try again in a minute.', check.retryAfter, 'mcp')
+        }
+        // Only CiteSlip's own pages may use the relay.
+        if (!request.headers.get('Origin') || isForeignOrigin(request, url)) {
+          return new Response(JSON.stringify({ detail: 'Cross-origin requests are not allowed.' }), { status: 403, headers: API_JSON_HEADERS })
+        }
+        return relayMcp(request, url)
       }
 
       const apiCheck = await enforceLimit(env.API_READ_LIMITER, `api:${ip}`, 30, 60)
@@ -193,10 +208,28 @@ export default {
         )
       }
 
+      if (url.pathname === '/api/limits' && request.method === 'GET' && env.USAGE_DB) {
+        try {
+          return new Response(JSON.stringify(await readLeft(env)), { headers: API_JSON_HEADERS })
+        } catch (error) {
+          console.error('limits not read', error)
+          return new Response(JSON.stringify({ detail: 'Limits are not available.' }), { status: 503, headers: API_JSON_HEADERS })
+        }
+      }
+
       return new Response(JSON.stringify({ detail: 'Not found.' }), {
         status: 404,
         headers: API_JSON_HEADERS,
       })
+    }
+
+    if (/^\/admin(?:\/|$)/.test(url.pathname)) {
+      const ip = getClientIp(request)
+      const signingIn = request.method === 'POST' && url.pathname === '/admin/login'
+      const check = signingIn
+        ? await enforceLimit(env.LOGIN_LIMITER, `login:${ip}`, 5, 60)
+        : await enforceLimit(env.API_READ_LIMITER, `admin:${ip}`, 30, 60)
+      return adminRoute(request, env, url, { limited: !check.success, foreign: isForeignOrigin(request, url) })
     }
 
     const res = await env.ASSETS.fetch(request)

@@ -24,7 +24,9 @@
 
 Reading across long PDFs, slide decks, and study notes is slow, and answers without references are hard to trust. CiteSlip grounds every answer in the passages you upload and links each citation directly back to the exact page or slide.
 
-In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**. The Cloudflare Worker stores zero files, zero KV entries, and zero transcripts.
+In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**. The Cloudflare Worker stores zero files and zero transcripts. It keeps only usage totals for the site's own Groq key (questions and tokens per half hour), with no questions, IP addresses, or visitor IDs. The owner sees them at `/admin`, which stays off until the `ADMIN_PASSWORD` secret is set.
+
+**Your own AI key and MCP servers (optional).** The hosted app is free and shares a daily number of questions. In Settings, anyone can add a key for Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service. Calls go straight from the browser to that service, so the key never reaches CiteSlip. With a key, answers can also use remote MCP servers, and CiteSlip shows what a tool would receive and asks before running it. Servers that refuse web pages are reached through a small relay (`/api/mcp`) that only passes MCP messages and stores nothing.
 
 ## Features
 
@@ -34,7 +36,7 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 | **Browser-private cloud mode** | Files are parsed locally (`pdf.js`, `JSZip`, XML/HTML parsers), stored in `IndexedDB`, and ranked with BM25 |
 | **Local voice & vector mode** | FastAPI, LangChain, `all-MiniLM-L6-v2` embeddings, ChromaDB, LiveKit Agents, Silero VAD, Groq Whisper, and Piper TTS |
 | **Inline document preview** | Click any citation pill to jump to that PDF page (`#page=N`) or extracted slide/page view |
-| **Command Palette & Settings** | `⌘K` / `Ctrl+K` quick jump, `⌘,` / `Ctrl+,` settings for typography, layout widths, MCP JSON import/export, and Markdown/JSON chat backup |
+| **Command Palette & Settings** | `⌘K` / `Ctrl+K` quick jump, `⌘,` / `Ctrl+,` settings for typography, layout widths, your own AI key, MCP servers, and Markdown/JSON chat backup |
 | **6-step interactive tour** | Skippable spotlight walkthrough on first visit; replay anytime from `⌘K` or `Settings → Study & Keys` |
 | **Persistent preferences** | Theme, font size, font style, spacing, widths, sidebar state, `Sources` state, and saved chats survive hard reloads without flashing |
 
@@ -42,7 +44,7 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 
 <div align="center">
   <img src="docs/assets/demo-features.gif" alt="CiteSlip interactive 6-step product tour, Command Palette, Workspace Settings, and MCP JSON config manager" width="100%" />
-  <p><sub>6-step spotlight tour, ⌘K Command Palette, layout settings, and MCP config manager.</sub></p>
+  <p><sub>6-step spotlight tour, ⌘K Command Palette, layout settings, and MCP servers.</sub></p>
 </div>
 
 ## Screenshots

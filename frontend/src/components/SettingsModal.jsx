@@ -9,12 +9,12 @@ import {
   Database,
   Download,
   Keyboard,
+  KeyRound,
   Loader2,
   Moon,
   Plug,
   Plus,
   RotateCcw,
-  ShieldAlert,
   SlidersHorizontal,
   Sun,
   Trash2,
@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { API_URL, getHealth, IS_BROWSER_MODE } from '../api'
+import AiKeySettings from './AiKeySettings'
 import { Skeleton } from './Skeleton'
 import {
   countSensitiveKeys,
@@ -34,6 +35,7 @@ import {
 
 const TABS = [
   { id: 'workspace', label: 'Workspace', icon: SlidersHorizontal },
+  ...(IS_BROWSER_MODE ? [{ id: 'ai', label: 'Your AI key', icon: KeyRound }] : []),
   { id: 'mcp', label: 'MCP Servers', icon: Plug },
   { id: 'study', label: 'Study & Keys', icon: Keyboard },
   { id: 'data', label: 'Data & Status', icon: Database },
@@ -63,6 +65,20 @@ function downloadText(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function McpStatus({ server, status, onAskFirst }) {
+  if (server.transport !== 'http') return <p className="mcp-state">Runs on your computer, so a website can’t use it. It’s only kept here for export.</p>
+  if (status?.state === 'error') return <p className="mcp-state is-error" role="alert">{status.error}</p>
+  if (status?.state !== 'ready') return <p className="mcp-state">{server.connected ? 'Connects again with your next question.' : 'Not connected.'}</p>
+  const { tools, direct } = status
+  return (
+    <p className="mcp-state is-ready">
+      {tools.length ? `Connected: ${tools.slice(0, 4).join(', ')}${tools.length > 4 ? ` and ${tools.length - 4} more` : ''}.` : 'Connected, but it has no tools.'}
+      {!direct && ' It doesn’t accept web pages, so requests pass through CiteSlip’s server, which doesn’t store them.'}
+      {server.autoRun && <> Runs without asking. <button type="button" onClick={onAskFirst}>Ask me first</button></>}
+    </p>
+  )
+}
+
 export default function SettingsModal({
   open,
   initialTab = 'workspace',
@@ -72,6 +88,11 @@ export default function SettingsModal({
   settings,
   onChangeSettings,
   onResetSettings,
+  ownKey,
+  onChangeOwnKey,
+  freeLeft,
+  mcpStatus,
+  onConnectMcp,
   mcpServers,
   onChangeMcpServers,
   theme,
@@ -87,6 +108,7 @@ export default function SettingsModal({
   const [draftName, setDraftName] = useState('')
   const [draftTransport, setDraftTransport] = useState('http')
   const [draftUrl, setDraftUrl] = useState('')
+  const [draftToken, setDraftToken] = useState('')
   const [draftCommand, setDraftCommand] = useState('')
   const [draftArgs, setDraftArgs] = useState('')
   const [draftError, setDraftError] = useState('')
@@ -186,7 +208,7 @@ export default function SettingsModal({
       }
       onChangeMcpServers([
         ...mcpServers.filter((s) => s.name.toLowerCase() !== name.toLowerCase()),
-        { id: crypto.randomUUID(), name, transport: 'http', url: parsed.toString(), enabled: true },
+        { id: crypto.randomUUID(), name, transport: 'http', url: parsed.toString(), ...(draftToken.trim() ? { headers: { Authorization: /\s/.test(draftToken.trim()) ? draftToken.trim() : `Bearer ${draftToken.trim()}` } } : {}), enabled: true },
       ])
     } else {
       const command = draftCommand.trim()
@@ -202,11 +224,12 @@ export default function SettingsModal({
     }
     setDraftName('')
     setDraftUrl('')
+    setDraftToken('')
     setDraftCommand('')
     setDraftArgs('')
     setDraftError('')
     setAddOpen(false)
-    setImportFeedback({ tone: 'ok', text: `Added "${name}".` })
+    setImportFeedback({ tone: 'ok', text: `Added "${name}".${draftTransport === 'http' ? ' Press Connect to use it.' : ''}` })
   }
 
   async function handleCopyMcp() {
@@ -238,7 +261,7 @@ export default function SettingsModal({
         <header className="settings-head">
           <div>
             <h2 id="settings-title">Settings</h2>
-            <p>Customize your study workspace, manage MCP configs, and back up chats.</p>
+            <p>Change how CiteSlip looks, who answers, and back up your chats.</p>
           </div>
           <button type="button" className="settings-close" aria-label="Close settings" onClick={onClose}>
             <X size={17} aria-hidden="true" />
@@ -461,14 +484,16 @@ export default function SettingsModal({
               </div>
             )}
 
+            {tab === 'ai' && <AiKeySettings ownKey={ownKey} onChange={onChangeOwnKey} freeLeft={freeLeft} />}
+
             {tab === 'mcp' && (
               <div className="settings-section">
                 <div className="settings-callout">
-                  <ShieldAlert size={16} aria-hidden="true" />
+                  <Plug size={16} aria-hidden="true" />
                   <div>
-                    <strong>Saved locally for your workflow</strong>
+                    <strong>Let answers use your MCP servers</strong>
                     <p>
-                      Import standard <code>mcpServers</code> JSON from Claude Desktop, Cursor, or VS Code to validate, toggle, and export your setup. CiteSlip does not run local <code>stdio</code> commands or call external MCP URLs from the browser. Answers stay grounded in your indexed documents.
+Add a remote MCP server and press Connect. CiteSlip asks you before it uses a tool, and shows what it will send. {ownKey?.active ? '' : ownKey ? 'Tools work when your own AI key is switched on.' : <>Tools need <button type="button" className="link-btn" onClick={() => { setTab('ai'); onTabChange?.('ai') }}>your own AI key</button>, because one question can take several requests.</>}
                     </p>
                   </div>
                 </div>
@@ -575,6 +600,8 @@ export default function SettingsModal({
                           value={draftUrl}
                           onChange={(e) => setDraftUrl(e.target.value)}
                         />
+                        <label className="settings-field-label mcp-token-label" htmlFor="mcp-token">Access token, if it needs one</label>
+                        <input id="mcp-token" className="settings-input" type="password" autoComplete="off" value={draftToken} onChange={(e) => setDraftToken(e.target.value)} />
                       </div>
                     ) : (
                       <div className="settings-grid-2">
@@ -649,8 +676,24 @@ export default function SettingsModal({
                                   ))}
                                 </div>
                               )}
+                              <McpStatus server={server} status={mcpStatus[server.id]} onAskFirst={() => onChangeMcpServers(mcpServers.map((s) => (s.id === server.id ? { ...s, autoRun: false } : s)))} />
                             </div>
                             <div className="mcp-actions">
+                              {server.transport === 'http' && IS_BROWSER_MODE && mcpStatus[server.id]?.state !== 'ready' && (
+                                <button
+                                  type="button"
+                                  className="settings-btn"
+                                  disabled={mcpStatus[server.id]?.state === 'connecting'}
+                                  onClick={() => {
+                                    onConnectMcp(server).then(
+                                      () => onChangeMcpServers((prev) => prev.map((s) => (s.id === server.id ? { ...s, connected: true, enabled: true } : s))),
+                                      () => {},
+                                    )
+                                  }}
+                                >
+                                  {mcpStatus[server.id]?.state === 'connecting' ? 'Connecting' : 'Connect'}
+                                </button>
+                              )}
                               <label className="settings-switch" title={server.enabled ? 'Disable server' : 'Enable server'}>
                                 <input
                                   type="checkbox"

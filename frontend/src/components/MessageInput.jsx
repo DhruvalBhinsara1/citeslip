@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Paperclip } from 'lucide-react'
 import PixelMascot from './PixelMascot'
+import QuotaMeter from './QuotaMeter'
 
 const MAX_LENGTH = 2000
 
@@ -17,31 +18,18 @@ export default function MessageInput({
   showShortcuts = true,
   cooldownSeconds = 0,
   quota = null,
+  shared = null,
+  onQuotaOpen,
+  ownKey = null,
+  onUseFree,
+  onOpenKeySettings,
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
   const [typing, setTyping] = useState(false)
   const [caretRatio, setCaretRatio] = useState(0)
-  const [quotaOpen, setQuotaOpen] = useState(false)
   const field = useRef(null)
   const typingTimer = useRef(null)
-  const quotaRef = useRef(null)
-
-  useEffect(() => {
-    if (!quotaOpen) return undefined
-    const handleOutside = (event) => {
-      if (quotaRef.current && !quotaRef.current.contains(event.target)) setQuotaOpen(false)
-    }
-    const handleEsc = (event) => {
-      if (event.key === 'Escape') setQuotaOpen(false)
-    }
-    document.addEventListener('pointerdown', handleOutside)
-    window.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside)
-      window.removeEventListener('keydown', handleEsc)
-    }
-  }, [quotaOpen])
 
   useEffect(() => {
     setText('')
@@ -96,7 +84,7 @@ export default function MessageInput({
         <textarea
           ref={field}
           aria-label="Question"
-          placeholder="Ask a question about your PDFs…"
+          placeholder="Ask a question about your files…"
           rows={2}
           maxLength={MAX_LENGTH}
           value={text}
@@ -138,54 +126,7 @@ export default function MessageInput({
                 {text.length} / {MAX_LENGTH}
               </span>
             )}
-            {quota && (() => {
-              const isEmpty = quota.remaining === 0 || cooldownSeconds > 0
-              const isLow = !isEmpty && quota.remaining <= Math.max(3, Math.floor(quota.limit * 0.25))
-              const minutePct = Math.round((quota.remaining / Math.max(1, quota.limit)) * 100)
-              const burstPct = Math.round((quota.burstRemaining / Math.max(1, quota.burstLimit)) * 100)
-              const resetSec = cooldownSeconds > 0 ? cooldownSeconds : quota.resetIn
-              return (
-                <div className="quota-wrap" ref={quotaRef}>
-                  <button
-                    type="button"
-                    className={`quota-pill${isEmpty ? ' is-empty' : isLow ? ' is-low' : ''}`}
-                    aria-expanded={quotaOpen}
-                    aria-label={`${quota.remaining} of ${quota.limit} messages left this minute`}
-                    onClick={() => setQuotaOpen((prev) => !prev)}
-                  >
-                    <span className="quota-dot" aria-hidden="true" />
-                    <span className="quota-full">{quota.remaining}/{quota.limit} left</span>
-                    <span className="quota-short">{quota.remaining} left</span>
-                    {isEmpty && resetSec > 0 && <span className="quota-reset">· {resetSec}s</span>}
-                  </button>
-                  {quotaOpen && (
-                    <div className="quota-popover" role="dialog" aria-label="Message limits">
-                      <div className="quota-pop-head">
-                        <strong>Message limits</strong>
-                        <span>{resetSec > 0 ? `Resets in ${resetSec}s` : 'Ready'}</span>
-                      </div>
-                      <div className="quota-row">
-                        <div className="quota-row-label">
-                          <span>Per minute</span>
-                          <strong>{quota.remaining} / {quota.limit}</strong>
-                        </div>
-                        <div className="quota-bar"><i style={{ width: `${minutePct}%` }} /></div>
-                      </div>
-                      <div className="quota-row">
-                        <div className="quota-row-label">
-                          <span>Burst ({quota.burstWindowSec}s)</span>
-                          <strong>{quota.burstRemaining} / {quota.burstLimit}</strong>
-                        </div>
-                        <div className="quota-bar"><i style={{ width: `${burstPct}%` }} /></div>
-                      </div>
-                      <p className="quota-note">
-                        Protects shared API capacity. Reloading keeps this counter in sync.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )
-            })()}
+            {quota && <QuotaMeter quota={quota} shared={shared} cooldownSeconds={cooldownSeconds} onOpen={onQuotaOpen} ownKey={ownKey} onUseFree={onUseFree} onOpenKeySettings={onOpenKeySettings} />}
             {showShortcuts && (
               <kbd className="keycap-hint" aria-hidden="true">
                 {enterToSend ? '↵' : '⌘↵'}

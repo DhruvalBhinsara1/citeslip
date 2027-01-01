@@ -4,7 +4,7 @@ export const SIDEBAR_STORAGE_KEY = 'citeslip:sidebar-open'
 export const SOURCES_STORAGE_KEY = 'citeslip:sources-open'
 export const SETTINGS_TAB_STORAGE_KEY = 'citeslip:settings-tab'
 
-const VALID_SETTINGS_TABS = new Set(['workspace', 'mcp', 'study', 'data'])
+const VALID_SETTINGS_TABS = new Set(['workspace', 'ai', 'mcp', 'study', 'data'])
 
 export function readBoolPref(key, fallback) {
   try {
@@ -263,6 +263,9 @@ export function loadMcpServers() {
         name: s.name.slice(0, 64),
         transport: s.transport === 'http' || (!s.command && s.url) ? 'http' : 'stdio',
         enabled: s.enabled !== false,
+        // Set only by pressing Connect or Always allow here, never by an imported file.
+        connected: s.connected === true,
+        autoRun: s.autoRun === true,
         ...(s.url ? { url: String(s.url) } : {}),
         ...(s.command ? { command: String(s.command) } : {}),
         ...(Array.isArray(s.args) ? { args: s.args.map(String) } : {}),
