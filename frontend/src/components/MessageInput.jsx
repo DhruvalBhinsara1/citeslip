@@ -15,6 +15,7 @@ export default function MessageInput({
   enterToSend = true,
   showMascot = true,
   showShortcuts = true,
+  cooldownSeconds = 0,
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -56,6 +57,7 @@ export default function MessageInput({
 
   function submit(event) {
     event.preventDefault()
+    if (blocked || cooldownSeconds > 0) return
     if (text.trim() && onSend(text.trim())) {
       setText('')
       setCaretRatio(0)
@@ -123,8 +125,14 @@ export default function MessageInput({
                 <span>send</span>
               </span>
             )}
-            <button className="send-button" type="submit" aria-label="Send question" disabled={blocked || !text.trim()}>
-              <ArrowUp size={18} />
+            <button
+              className={`send-button${cooldownSeconds > 0 ? ' is-cooldown' : ''}`}
+              type="submit"
+              aria-label={cooldownSeconds > 0 ? `Rate limited, ready in ${cooldownSeconds} seconds` : 'Send question'}
+              title={cooldownSeconds > 0 ? `Ready in ${cooldownSeconds}s` : 'Send question'}
+              disabled={blocked || cooldownSeconds > 0 || !text.trim()}
+            >
+              {cooldownSeconds > 0 ? <span className="send-cooldown">{cooldownSeconds}s</span> : <ArrowUp size={18} />}
             </button>
           </div>
         </div>

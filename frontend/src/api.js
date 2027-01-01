@@ -22,29 +22,38 @@ function pushBrowserTurn(sessionId, question, answer) {
   browserHistory.set(sessionId, list)
 }
 
+export class ApiError extends Error {
+  constructor(message, { status = 0, retryAfter = 0, scope = '' } = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.retryAfter = retryAfter
+    this.scope = scope
+  }
+}
+
 async function parseResponse(response) {
   let data = null
   try {
     data = await response.json()
   } catch {
     if (!response.ok) {
-      throw new Error('The request could not be completed.')
+      throw new ApiError('The request could not be completed.', { status: response.status })
     }
-    throw new Error('Received an unexpected response from the backend.')
+    throw new ApiError('Received an unexpected response from the backend.', { status: response.status })
   }
   if (!response.ok) {
     let message = typeof data?.detail === 'string' ? data.detail : 'The request could not be completed.'
-    if (response.status === 429 && !/\bsecond|\bminute/i.test(message)) {
-      const retryAfter = Number(response.headers.get('Retry-After'))
-      if (Number.isFinite(retryAfter) && retryAfter > 0) {
-        const secs = Math.ceil(retryAfter)
-        message = `${message} Try again in ${secs} second${secs === 1 ? '' : 's'}.`
-      }
+    const rawRetry = Number(response.headers.get('Retry-After'))
+    const retryAfter = Number.isFinite(rawRetry) && rawRetry > 0 ? Math.min(300, Math.ceil(rawRetry)) : 0
+    const scope = response.headers.get('X-RateLimit-Scope') || ''
+    if (response.status === 429 && retryAfter > 0 && !/\bsecond|\bminute/i.test(message)) {
+      message = `${message} Try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
     }
-    throw new Error(message)
+    throw new ApiError(message, { status: response.status, retryAfter, scope })
   }
   if (!data || typeof data !== 'object') {
-    throw new Error('Received an unexpected response from the backend.')
+    throw new ApiError('Received an unexpected response from the backend.', { status: response.status })
   }
   return data
 }

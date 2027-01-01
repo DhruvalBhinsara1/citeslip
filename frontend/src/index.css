@@ -3875,3 +3875,192 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   border-color: #ECCBC0;
   color: #7C2306;
 }
+
+/* Graceful rate-limit cooldown banner & button */
+.rate-limit-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 10px 12px 13px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #FFF2E8;
+  border: 1.5px solid rgba(254, 94, 42, 0.5);
+  color: #3A1A0E;
+  box-shadow: 0 4px 14px rgba(124, 35, 6, 0.08);
+  animation: alert-in 240ms var(--ease);
+}
+[data-theme="dark"] .rate-limit-banner {
+  background: rgba(254, 94, 42, 0.14);
+  border-color: rgba(254, 94, 42, 0.45);
+  color: #FDE8DF;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.rate-limit-icon {
+  flex-shrink: 0;
+  color: var(--sun-deep);
+}
+[data-theme="dark"] .rate-limit-icon { color: #FF8A60; }
+.rate-limit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.rate-limit-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rate-limit-copy span {
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+.rate-limit-pill {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--sun);
+  color: #111111;
+}
+.rate-limit-dismiss {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  color: currentColor;
+  opacity: 0.65;
+  background: transparent;
+}
+.rate-limit-dismiss:hover {
+  opacity: 1;
+  background: rgba(124, 35, 6, 0.12);
+}
+[data-theme="dark"] .rate-limit-dismiss:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.rate-limit-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--sun);
+  transition: width 260ms linear;
+}
+.send-button.is-cooldown {
+  width: auto;
+  min-width: 40px;
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.send-cooldown { line-height: 1; }
+
+/* Zero-CLS sponsor / non-adult ad banner slots */
+.ad-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 12px;
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px dashed rgba(254, 94, 42, 0.36);
+  color: var(--secondary);
+}
+[data-theme="dark"] .ad-slot {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(254, 94, 42, 0.28);
+}
+.ad-slot--sidebar {
+  margin: 8px 10px 2px;
+  min-height: 92px;
+}
+.ad-slot--banner {
+  margin: 10px auto 0;
+  width: 100%;
+  max-width: 728px;
+  min-height: 68px;
+}
+.ad-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ad-slot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.ad-slot-label svg { color: var(--sun); }
+.ad-slot-close {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--muted);
+  background: transparent;
+}
+.ad-slot-close:hover {
+  color: var(--ink);
+  background: var(--elevated);
+}
+.ad-slot-mount {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ad-slot-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--soft-peach);
+  color: var(--ink2);
+}
+[data-theme="dark"] .ad-slot-placeholder {
+  background: rgba(254, 94, 42, 0.09);
+  color: var(--ink2);
+}
+.ad-slot-placeholder strong {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ad-slot-placeholder span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--secondary);
+}
+@media (max-width: 640px) {
+  .ad-slot--banner {
+    min-height: 58px;
+    padding: 6px 8px;
+  }
+}

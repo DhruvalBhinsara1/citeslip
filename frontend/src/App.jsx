@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { BookOpen, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
+import { BookOpen, Clock, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
 import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
 import { ask, deleteDocument, getVoiceToken, listDocuments, resetSession, uploadDocument } from './api'
 import About from './components/About'
+import AdSlot from './components/AdSlot'
 import ChatWindow from './components/ChatWindow'
 import CommandPalette from './components/CommandPalette'
 import DocPreview from './components/DocPreview'
@@ -85,6 +86,8 @@ export default function App() {
   const [resetting, setResetting] = useState(false)
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
+  const [rateLimit, setRateLimit] = useState(null)
+  const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [voiceIssue, setVoiceIssue] = useState('')
   const [voice, setVoice] = useState({ state: 'Disconnected', active: false })
   const [audioBlocked, setAudioBlocked] = useState(false)
@@ -119,6 +122,40 @@ export default function App() {
   const mainRef = useRef(null)
   const questionDialog = useRef(null)
   const aboutDialog = useRef(null)
+
+  useEffect(() => {
+    if (!rateLimit) {
+      setCooldownSeconds(0)
+      return undefined
+    }
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((rateLimit.until - Date.now()) / 1000))
+      setCooldownSeconds(remaining)
+      if (remaining <= 0) setRateLimit(null)
+    }
+    update()
+    const timer = setInterval(update, 250)
+    return () => clearInterval(timer)
+  }, [rateLimit])
+
+  const triggerRateLimit = useCallback((failure) => {
+    const wait = failure?.retryAfter > 0 ? failure.retryAfter : 10
+    const scope = failure?.scope || ''
+    const headline = scope === 'global'
+      ? 'CiteSlip is busy right now'
+      : scope === 'burst'
+        ? "You're asking a bit fast"
+        : scope === 'upload'
+          ? 'Upload limit reached'
+          : 'Rate limit reached'
+    setError('')
+    setRateLimit({
+      headline,
+      detail: failure?.message || `Please wait ${wait} seconds before trying again.`,
+      duration: wait,
+      until: Date.now() + wait * 1000,
+    })
+  }, [])
 
   const loadDocuments = useCallback((silent = false) => {
     docsRequest.current?.abort()
@@ -337,6 +374,7 @@ export default function App() {
           }
         } catch (failure) {
           if (controller.signal.aborted) break
+          if (failure?.status === 429) triggerRateLimit(failure)
           failures.push(`${file.name}: ${failure.message}`)
         }
       }
@@ -402,7 +440,7 @@ export default function App() {
 
   function send(question) {
     const id = session.current
-    if (textRequests.current.has(id) || resetRequest.current) return false
+    if (textRequests.current.has(id) || resetRequest.current || cooldownSeconds > 0) return false
     const controller = new AbortController()
     textRequests.current.set(id, controller)
     setError('')
@@ -416,7 +454,9 @@ export default function App() {
         }
       })
       .catch((failure) => {
-        if (!controller.signal.aborted && session.current === id) setError(failure.message)
+        if (controller.signal.aborted || session.current !== id) return
+        if (failure?.status === 429) triggerRateLimit(failure)
+        else setError(failure.message)
       })
       .finally(() => finishText(id, controller))
     return true
@@ -704,6 +744,29 @@ export default function App() {
           autoScrollLong={settings.autoScrollLong}
           showMascot={settings.showMascot} />
         <div className="input-area">
+          {rateLimit && cooldownSeconds > 0 && (
+            <div className="rate-limit-banner" role="status" aria-live="polite">
+              <Clock size={16} className="rate-limit-icon" aria-hidden="true" />
+              <div className="rate-limit-copy">
+                <strong>{rateLimit.headline}</strong>
+                <span>{rateLimit.detail}</span>
+              </div>
+              <span className="rate-limit-pill">{cooldownSeconds}s</span>
+              <button
+                type="button"
+                className="rate-limit-dismiss"
+                aria-label="Dismiss rate limit notice"
+                onClick={() => setRateLimit(null)}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+              <span
+                className="rate-limit-progress"
+                style={{ width: `${Math.min(100, (cooldownSeconds / Math.max(1, rateLimit.duration)) * 100)}%` }}
+                aria-hidden="true"
+              />
+            </div>
+          )}
           {error && (
             <div className="error-message" role="alert">
               <span>{error}</span>
@@ -733,6 +796,7 @@ export default function App() {
           )}
           <MessageInput
             blocked={busy || resetting}
+            cooldownSeconds={cooldownSeconds}
             onSend={send}
             revision={revision}
             mascotMood={mascotMood}
@@ -748,6 +812,7 @@ export default function App() {
                 enableAudio={() => live.current?.room.startAudio().catch(() => setAudioBlocked(true))} />
             }
           />
+          <AdSlot placement="banner" />
         </div>
       </main>
       <DocPreview doc={previewDoc} onClose={() => setPreviewDoc(null)} />

@@ -19,6 +19,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import AdSlot from './AdSlot'
 import { MascotAvatar } from './PixelMascot'
 import { SourceListSkeleton } from './Skeleton'
 import { readBoolPref, SOURCES_STORAGE_KEY, writeBoolPref } from '../settings'
@@ -350,6 +351,7 @@ export default function WorkspaceSidebar({
         </div>
 
         <footer className="rail-foot-wrap">
+          <AdSlot placement="sidebar" />
           <div className="rail-foot">
             <button
               type="button"
