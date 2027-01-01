@@ -3991,8 +3991,27 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 .ad-slot--banner {
   margin: 10px auto 0;
   width: 100%;
-  max-width: 728px;
-  min-height: 68px;
+  max-width: 748px;
+  min-height: 62px;
+}
+.ad-slot-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--soft-peach);
+}
+[data-theme="dark"] .ad-slot-stage {
+  background: #151514;
+}
+.ad-slot-frame {
+  display: block;
+  border: 0;
+  flex-shrink: 0;
+  transform-origin: top center;
+  background: transparent;
 }
 .ad-slot-head {
   display: flex;

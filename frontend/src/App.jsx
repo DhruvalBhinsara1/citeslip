@@ -826,7 +826,7 @@ export default function App() {
                 enableAudio={() => live.current?.room.startAudio().catch(() => setAudioBlocked(true))} />
             }
           />
-          <AdSlot placement="banner" />
+          <AdSlot placement="banner" theme={theme} />
         </div>
       </main>
       <DocPreview doc={previewDoc} onClose={() => setPreviewDoc(null)} />
