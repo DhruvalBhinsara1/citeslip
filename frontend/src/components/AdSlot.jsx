@@ -1,65 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { Megaphone, X } from 'lucide-react'
+import { Coffee, Megaphone, X } from 'lucide-react'
 
 const IS_BROWSER_HOSTED = import.meta.env.VITE_STORAGE_MODE === 'browser'
 const ADS_EXPLICIT = import.meta.env.VITE_ADS_ENABLED
 const AD_PREVIEW = import.meta.env.VITE_AD_PREVIEW === 'true'
 
-// Public non-adult Adsterra display banner tag (website 6333190, unit 33232388).
-// Adult/erotic campaigns are disabled and locked in the Adsterra dashboard.
-// Runs inside a sandboxed iframe WITHOUT allow-same-origin so the third-party
-// script cannot access CiteSlip's IndexedDB documents, localStorage, or DOM.
-const RAW_BANNER_KEY = (import.meta.env.VITE_ADSTERRA_BANNER_KEY || '53487cfec193842551a844294e642979').trim()
-const BANNER_728X90_KEY = /^[A-Za-z0-9]{16,64}$/.test(RAW_BANNER_KEY) ? RAW_BANNER_KEY : '53487cfec193842551a844294e642979'
-const BANNER_728X90_SRC = `https://bauval.org/22/${encodeURIComponent(BANNER_728X90_KEY)}`
+// Separate-origin Cloudflare Worker hosting ONLY the non-adult Adsterra 728x90 tag
+// (website 6333190, unit 33232388). Adult/erotic campaigns are OFF & locked.
+// Different origin guarantees Adsterra cannot touch CiteSlip's IndexedDB PDFs,
+// localStorage, or DOM — while still getting its own real origin so creatives fill.
+const AD_FRAME_ORIGIN = (import.meta.env.VITE_AD_FRAME_URL || 'https://citeslip-ads.ai-mcp-server.workers.dev').replace(/\/$/, '')
+export const SUPPORT_URL = 'https://buymeacoffee.com/dhruvalbhinsara'
 
 const BANNER_WIDTH = 728
 const BANNER_HEIGHT = 90
-
-function buildBannerSrcDoc(isDark) {
-  const bg = isDark ? '#151514' : '#FFF4EE'
-  const fg = isDark ? '#A19F97' : '#684E44'
-  return `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="color-scheme" content="${isDark ? 'dark' : 'light'}" />
-    <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: ${BANNER_WIDTH}px;
-        height: ${BANNER_HEIGHT}px;
-        overflow: hidden;
-        background: ${bg};
-        color: ${fg};
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      iframe {
-        background: transparent !important;
-        border: 0 !important;
-      }
-    </style>
-  </head>
-  <body>
-    <script>
-      atOptions = {
-        'key': '${BANNER_728X90_KEY}',
-        'format': 'iframe',
-        'height': ${BANNER_HEIGHT},
-        'width': ${BANNER_WIDTH},
-        'params': {}
-      };
-    </script>
-    <script data-cfasync="false" src="${BANNER_728X90_SRC}"></script>
-  </body>
-</html>`
-}
-
-const BANNER_SRCDOC_LIGHT = buildBannerSrcDoc(false)
-const BANNER_SRCDOC_DARK = buildBannerSrcDoc(true)
 
 function shouldRenderSlot(placement) {
   if (AD_PREVIEW) return true
@@ -69,7 +23,8 @@ function shouldRenderSlot(placement) {
 }
 
 /**
- * Reusable, zero-CLS, origin-isolated ad / sponsor slot for CiteSlip.
+ * Zero-CLS, cross-origin-isolated sponsor banner with a clean first-party
+ * Buy Me a Coffee fallback when an ad blocker blocks the frame or it is unfilled.
  */
 export default function AdSlot({ placement = 'banner', className = '', dismissible = true, theme = 'light' }) {
   const [dismissed, setDismissed] = useState(false)
@@ -86,9 +41,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
     if (!el) return undefined
     const update = () => {
       const available = el.clientWidth
-      if (available > 0) {
-        setScale(Math.min(1, available / BANNER_WIDTH))
-      }
+      if (available > 0) setScale(Math.min(1, available / BANNER_WIDTH))
     }
     update()
     if (typeof ResizeObserver === 'undefined') {
@@ -104,31 +57,42 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
 
   const isSidebar = placement === 'sidebar'
   const sizeLabel = isSidebar ? '240 × 100' : '728 × 90 · non-adult'
-  const scaledHeight = Math.round(BANNER_HEIGHT * scale)
+  const scaledHeight = Math.max(58, Math.round(BANNER_HEIGHT * scale))
+  const frameSrc = `${AD_FRAME_ORIGIN}/?theme=${isDark ? 'dark' : 'light'}`
 
   return (
     <aside
-      className={`ad-slot ad-slot--${placement}${className ? ` ${className}` : ''}`}
-      data-ad-placement={placement}
-      data-ad-mode={liveBanner ? 'live' : 'preview'}
-      aria-label="Sponsored"
+      className={`sponsor-wrap sponsor-wrap--${placement}${className ? ` ${className}` : ''}`}
+      data-slot={placement}
+      aria-label="Support CiteSlip"
     >
       <div className="ad-slot-head">
         <span className="ad-slot-label">
           <Megaphone size={11} aria-hidden="true" />
-          <span>Sponsored</span>
+          <span>{liveBanner ? 'Sponsored · Keeps CiteSlip free' : 'Sponsored'}</span>
         </span>
-        {dismissible && (
-          <button
-            type="button"
-            className="ad-slot-close"
-            aria-label="Hide ad"
-            title="Hide ad"
-            onClick={() => setDismissed(true)}
+        <div className="ad-slot-head-actions">
+          <a
+            href={SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sponsor-coffee-mini"
           >
-            <X size={11} aria-hidden="true" />
-          </button>
-        )}
+            <Coffee size={11} aria-hidden="true" />
+            <span>Buy me a coffee</span>
+          </a>
+          {dismissible && (
+            <button
+              type="button"
+              className="ad-slot-close"
+              aria-label="Hide banner"
+              title="Hide banner"
+              onClick={() => setDismissed(true)}
+            >
+              <X size={11} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {liveBanner ? (
@@ -137,14 +101,29 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
           className="ad-slot-stage"
           style={{ height: `${scaledHeight}px` }}
         >
+          <div className="sponsor-fallback">
+            <div className="sponsor-fallback-copy">
+              <strong>Keep CiteSlip free &amp; private</strong>
+              <span>No server PDF storage. Light ads or a quick tip help cover API costs.</span>
+            </div>
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sponsor-coffee-btn"
+            >
+              <Coffee size={14} aria-hidden="true" />
+              <span>Buy me a coffee</span>
+            </a>
+          </div>
           <iframe
             key={isDark ? 'dark' : 'light'}
-            title="Sponsored banner"
-            className="ad-slot-frame"
+            title="Sponsor banner"
+            className="ad-slot-frame is-overlay"
             width={BANNER_WIDTH}
             height={BANNER_HEIGHT}
-            srcDoc={isDark ? BANNER_SRCDOC_DARK : BANNER_SRCDOC_LIGHT}
-            sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+            src={frameSrc}
+            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="strict-origin-when-cross-origin"
             loading="lazy"
             style={{

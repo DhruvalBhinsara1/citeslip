@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Coffee,
   Eye,
   FileText,
   Info,
@@ -404,6 +405,15 @@ export default function WorkspaceSidebar({
               SARIV
             </a>
           </div>
+          <a
+            href="https://buymeacoffee.com/dhruvalbhinsara"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rail-coffee-link"
+          >
+            <Coffee size={12} aria-hidden="true" />
+            <span>Buy me a coffee</span>
+          </a>
         </footer>
       </aside>
     </>

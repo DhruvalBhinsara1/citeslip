@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Briefcase, Code2, Globe, Mail, X } from 'lucide-react'
+import { Briefcase, Code2, Coffee, Globe, Mail, X } from 'lucide-react'
 import { getAbout } from '../api'
 import { GuideSkeleton } from './Skeleton'
 
 const CREATOR_LINKS = [
+  { label: 'Buy me a coffee', href: 'https://buymeacoffee.com/dhruvalbhinsara', icon: Coffee },
   { label: 'Portfolio', href: 'https://dhruvalbhinsara.vercel.app/', icon: Globe },
   { label: 'GitHub', href: 'https://github.com/DhruvalBhinsara1', icon: Code2 },
   { label: 'LinkedIn', href: 'https://linkedin.com/in/dhruvalbhinsara/', icon: Briefcase },

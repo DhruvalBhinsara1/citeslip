@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>CiteSlip Sponsor Frame</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 728px;
+        height: 90px;
+        overflow: hidden;
+        background: transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      body.is-dark {
+        background: transparent;
+        color-scheme: dark;
+      }
+      body.is-light {
+        background: transparent;
+        color-scheme: light;
+      }
+    </style>
+  </head>
+  <body class="is-light">
+    <script>
+      if (new URLSearchParams(location.search).get('theme') === 'dark') {
+        document.body.className = 'is-dark';
+      }
+      atOptions = {
+        'key': '53487cfec193842551a844294e642979',
+        'format': 'iframe',
+        'height': 90,
+        'width': 728,
+        'params': {}
+      };
+    </script>
+    <script data-cfasync="false" src="https://bauval.org/22/53487cfec193842551a844294e642979"></script>
+  </body>
+</html>

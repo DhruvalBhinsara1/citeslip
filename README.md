@@ -5,6 +5,7 @@
 **Ask questions across your PDFs, slides, Word docs, Apple Pages, and notes. Get cited answers straight to the page or slide.**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-citeslip.ai--mcp--server.workers.dev-FE5E2A?style=flat-square)](https://citeslip.ai-mcp-server.workers.dev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-dhruvalbhinsara-FE5E2A?style=flat-square&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/dhruvalbhinsara)
 [![React 19](https://img.shields.io/badge/React-19-111111?style=flat-square)](https://react.dev)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FE5E2A?style=flat-square)](https://workers.cloudflare.com)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI_%2B_ChromaDB-111111?style=flat-square)](https://fastapi.tiangolo.com)
