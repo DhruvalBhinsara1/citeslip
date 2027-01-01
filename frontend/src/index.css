@@ -1995,24 +1995,20 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 }
 .char-count.at-limit { color: var(--del); }
 
-.keycap-hud {
+.keycap-hint {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px 3px 5px;
-  border-radius: 99px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--secondary);
-  background: var(--elevated);
-  border: 1.5px solid var(--line);
-  user-select: none;
-}
-.keycap-hud kbd {
+  justify-content: center;
+  padding: 0 2px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  opacity: 0.72;
+  background: transparent;
+  border: 0;
+  user-select: none;
+  pointer-events: none;
 }
 
 .voice-controls { @apply flex flex-wrap items-center gap-2; }
@@ -2107,7 +2103,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   .workspace-actions { position: relative; width: 100%; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
   .library { position: static; }
   .nav-pill { padding: 0 9px; font-size: 12px; }
-  .keycap-hud { display: none; }
+  .keycap-hint { display: none; }
   .chat-column,
   .input-area { padding-inline: 16px; }
   .library-panel { position: absolute; top: calc(100% + 8px); right: 0; max-height: calc(100dvh - 140px); }
@@ -3543,10 +3539,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
   border-color: #4A4842;
   color: var(--ink);
 }
-[data-theme="dark"] .keycap-hud {
-  background: #1B1B19;
-  border: 1px solid #2C2B28;
-  color: var(--secondary);
+[data-theme="dark"] .keycap-hint {
+  color: var(--muted);
 }
 [data-theme="dark"] .send-button {
   background: var(--sun);
@@ -3818,13 +3812,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); out
 [data-theme="light"] .voice-button:hover:enabled svg {
   color: #111111;
 }
-[data-theme="light"] .keycap-hud {
-  background: #FFF0E7;
-  border-color: #ECCBB9;
-  color: #7C4E3C;
-}
-[data-theme="light"] .keycap-hud kbd {
-  color: #7C2306;
+[data-theme="light"] .keycap-hint {
+  color: #9A7263;
 }
 [data-theme="light"] .send-button {
   background: var(--sun);

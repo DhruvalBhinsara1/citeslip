@@ -187,16 +187,15 @@ export default function MessageInput({
               )
             })()}
             {showShortcuts && (
-              <span className="keycap-hud" aria-hidden="true">
-                <kbd>{enterToSend ? '↵' : '⌘↵'}</kbd>
-                <span>send</span>
-              </span>
+              <kbd className="keycap-hint" aria-hidden="true">
+                {enterToSend ? '↵' : '⌘↵'}
+              </kbd>
             )}
             <button
               className={`send-button${cooldownSeconds > 0 ? ' is-cooldown' : ''}`}
               type="submit"
               aria-label={cooldownSeconds > 0 ? `Rate limited, ready in ${cooldownSeconds} seconds` : 'Send question'}
-              title={cooldownSeconds > 0 ? `Ready in ${cooldownSeconds}s` : 'Send question'}
+              title={cooldownSeconds > 0 ? `Ready in ${cooldownSeconds}s` : `Send (${enterToSend ? 'Enter' : '⌘/Ctrl+Enter'})`}
               disabled={blocked || cooldownSeconds > 0 || !text.trim()}
             >
               {cooldownSeconds > 0 ? <span className="send-cooldown">{cooldownSeconds}s</span> : <ArrowUp size={18} />}
