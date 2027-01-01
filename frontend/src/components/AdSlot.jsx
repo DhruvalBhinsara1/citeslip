@@ -28,7 +28,7 @@ function shouldRenderSlot(placement) {
  */
 export default function AdSlot({ placement = 'banner', className = '', dismissible = true, theme = 'light' }) {
   const [dismissed, setDismissed] = useState(false)
-  const [scale, setScale] = useState(1)
+  const [containerWidth, setContainerWidth] = useState(0)
   const stageRef = useRef(null)
 
   const liveBanner = !AD_PREVIEW && placement === 'banner' && (ADS_EXPLICIT === 'true' || (ADS_EXPLICIT !== 'false' && IS_BROWSER_HOSTED))
@@ -40,8 +40,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
     const el = stageRef.current
     if (!el) return undefined
     const update = () => {
-      const available = el.clientWidth
-      if (available > 0) setScale(Math.min(1, available / BANNER_WIDTH))
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth)
     }
     update()
     if (typeof ResizeObserver === 'undefined') {
@@ -57,7 +56,9 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
 
   const isSidebar = placement === 'sidebar'
   const sizeLabel = isSidebar ? '240 × 100' : '728 × 90 · non-adult'
-  const scaledHeight = Math.max(58, Math.round(BANNER_HEIGHT * scale))
+  const fitsDesktopBanner = containerWidth >= 520
+  const scale = Math.min(1, containerWidth / BANNER_WIDTH)
+  const scaledHeight = fitsDesktopBanner ? Math.round(BANNER_HEIGHT * scale) : 64
   const frameSrc = `${AD_FRAME_ORIGIN}/?theme=${isDark ? 'dark' : 'light'}`
 
   return (
@@ -116,23 +117,25 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
               <span>Buy me a coffee</span>
             </a>
           </div>
-          <iframe
-            key={isDark ? 'dark' : 'light'}
-            title="Sponsor banner"
-            className="ad-slot-frame is-overlay"
-            width={BANNER_WIDTH}
-            height={BANNER_HEIGHT}
-            src={frameSrc}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            referrerPolicy="strict-origin-when-cross-origin"
-            loading="lazy"
-            style={{
-              width: `${BANNER_WIDTH}px`,
-              height: `${BANNER_HEIGHT}px`,
-              transform: `scale(${scale})`,
-              colorScheme: isDark ? 'dark' : 'light',
-            }}
-          />
+          {fitsDesktopBanner && (
+            <iframe
+              key={isDark ? 'dark' : 'light'}
+              title="Sponsor banner"
+              className="ad-slot-frame is-overlay"
+              width={BANNER_WIDTH}
+              height={BANNER_HEIGHT}
+              src={frameSrc}
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="strict-origin-when-cross-origin"
+              loading="lazy"
+              style={{
+                width: `${BANNER_WIDTH}px`,
+                height: `${BANNER_HEIGHT}px`,
+                transform: `translate(-50%, -50%) scale(${scale})`,
+                colorScheme: isDark ? 'dark' : 'light',
+              }}
+            />
+          )}
         </div>
       ) : (
         <div className="ad-slot-placeholder">
