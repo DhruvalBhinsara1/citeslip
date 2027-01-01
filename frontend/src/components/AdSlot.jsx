@@ -15,28 +15,34 @@ export const SUPPORT_URL = 'https://buymeacoffee.com/dhruvalbhinsara'
 const BANNER_WIDTH = 728
 const BANNER_HEIGHT = 90
 
+// Keep the separate-origin Adsterra iframe code intact, turned OFF by default
+// until a clean brand-safe network / custom domain is ready. Set
+// VITE_ADS_ENABLED=true to re-enable the live ad frame at any time.
+const AD_FRAME_ENABLED = ADS_EXPLICIT === 'true'
+
 function shouldRenderSlot(placement) {
   if (AD_PREVIEW) return true
   if (ADS_EXPLICIT === 'false') return false
-  if (placement === 'banner') return ADS_EXPLICIT === 'true' || IS_BROWSER_HOSTED
+  if (placement === 'banner') return AD_FRAME_ENABLED || IS_BROWSER_HOSTED
   return false
 }
 
 /**
  * Zero-CLS, cross-origin-isolated sponsor banner with a clean first-party
- * Buy Me a Coffee fallback when an ad blocker blocks the frame or it is unfilled.
+ * Buy Me a Coffee card (Adsterra iframe kept intact, disabled by default).
  */
 export default function AdSlot({ placement = 'banner', className = '', dismissible = true, theme = 'light' }) {
   const [dismissed, setDismissed] = useState(false)
   const [containerWidth, setContainerWidth] = useState(0)
   const stageRef = useRef(null)
 
-  const liveBanner = !AD_PREVIEW && placement === 'banner' && (ADS_EXPLICIT === 'true' || (ADS_EXPLICIT !== 'false' && IS_BROWSER_HOSTED))
+  const liveBanner = !AD_PREVIEW && placement === 'banner' && shouldRenderSlot(placement)
+  const showAdFrame = liveBanner && AD_FRAME_ENABLED
   const visible = !dismissed && shouldRenderSlot(placement)
   const isDark = theme === 'dark'
 
   useEffect(() => {
-    if (!visible || !liveBanner) return undefined
+    if (!visible || !showAdFrame) return undefined
     const el = stageRef.current
     if (!el) return undefined
     const update = () => {
@@ -56,7 +62,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
 
   const isSidebar = placement === 'sidebar'
   const sizeLabel = isSidebar ? '240 × 100' : '728 × 90 · non-adult'
-  const fitsDesktopBanner = containerWidth >= 520
+  const fitsDesktopBanner = showAdFrame && containerWidth >= 520
   const scale = Math.min(1, containerWidth / BANNER_WIDTH)
   const scaledHeight = fitsDesktopBanner ? Math.round(BANNER_HEIGHT * scale) : 64
   const frameSrc = `${AD_FRAME_ORIGIN}/?theme=${isDark ? 'dark' : 'light'}`
@@ -70,18 +76,20 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
       <div className="ad-slot-head">
         <span className="ad-slot-label">
           <Megaphone size={11} aria-hidden="true" />
-          <span>{liveBanner ? 'Sponsored · Keeps CiteSlip free' : 'Sponsored'}</span>
+          <span>{showAdFrame ? 'Sponsored · Keeps CiteSlip free' : 'Support CiteSlip'}</span>
         </span>
         <div className="ad-slot-head-actions">
-          <a
-            href={SUPPORT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="sponsor-coffee-mini"
-          >
-            <Coffee size={11} aria-hidden="true" />
-            <span>Buy me a coffee</span>
-          </a>
+          {showAdFrame && (
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sponsor-coffee-mini"
+            >
+              <Coffee size={11} aria-hidden="true" />
+              <span>Buy me a coffee</span>
+            </a>
+          )}
           {dismissible && (
             <button
               type="button"
@@ -105,7 +113,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
           <div className="sponsor-fallback">
             <div className="sponsor-fallback-copy">
               <strong>Keep CiteSlip free &amp; private</strong>
-              <span>No server PDF storage. Light ads or a quick tip help cover API costs.</span>
+              <span>No server PDF storage. Tips help cover API costs.</span>
             </div>
             <a
               href={SUPPORT_URL}
