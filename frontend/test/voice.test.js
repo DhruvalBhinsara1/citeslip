@@ -1,16 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker from '../worker/index.js'
 import { renderUsage } from '../worker/admin.js'
 import { spokenText } from '../worker/transcribe.js'
 import { readUsage } from '../worker/usage.js'
+import { mascotVoice } from '../src/mascotVoice.js'
+import { CHARS_PER_DAY, MAX_CHARS } from '../worker/speak.js'
 import { questionListener, speakable } from '../src/voice.js'
 
 function openDb() {
   const sql = new DatabaseSync(':memory:')
-  for (const file of ['0001_usage.sql', '0002_voice.sql']) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
+  for (const file of readdirSync(new URL('../migrations/', import.meta.url)).sort()) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
   const prepare = (text, args = []) => ({ bind: (...next) => prepare(text, next), run: () => ({ results: sql.prepare(text).all(...args) }) })
   return { sql, prepare, batch: async (list) => list.map((s) => s.run()) }
 }
@@ -117,7 +119,62 @@ test('listening stops after the question, not during pauses or for noise', () =>
 
 test('answers are read without Markdown, in short pieces', () => {
   assert.deepEqual(speakable('## Steps\n\n- Use **0.8** as the [factor](https://a.b)\n- Done'), ['Steps', 'Use 0.8 as the factor', 'Done'])
+  assert.deepEqual(speakable('FastAPI builds APIs'), ["Fast API builds A P I's"])
   const long = speakable('This sentence is here to take up some room in the answer. '.repeat(10))
   assert.ok(long.length > 2 && long.every((p) => p.length <= 180))
   assert.deepEqual(speakable('```js\nx\n```'), [])
+})
+
+async function say(text, { db = openDb(), origin = 'https://x.test', ai, body } = {}) {
+  const calls = []
+  const AI = { run: async (model, input) => { calls.push({ model, input }); return ai ? ai() : new Response('MP3') } }
+  const res = await worker.fetch(new Request('https://x.test/api/speak', {
+    method: 'POST', headers: { 'CF-Connecting-IP': `198.18.${++visitor % 250}.1`, Origin: origin }, body: body ?? JSON.stringify({ text }),
+  }), { AI, USAGE_DB: db }, { waitUntil() {} })
+  return { status: res.status, type: res.headers.get('Content-Type'), body: await res.text(), calls, db }
+}
+
+test('an answer comes back as sound, and its text is not kept', async () => {
+  const r = await say('PRIVATE  answer')
+  assert.equal(r.status, 200)
+  assert.equal(r.type, 'audio/mpeg')
+  assert.equal(r.calls[0].input.text, 'PRIVATE answer')
+  assert.deepEqual(r.db.sql.prepare('SELECT chars FROM speech_days').all().map((d) => d.chars), [14])
+})
+
+test('bad, long and foreign requests never reach the voice', async () => {
+  for (const [args, status] of [[['x', { origin: 'https://evil.test' }], 403], [['a'.repeat(MAX_CHARS + 1)], 413], [['  '], 422], [[null], 422], [['', { body: '{' }], 400]]) {
+    const r = await say(...args)
+    assert.equal(r.status, status)
+    assert.equal(r.calls.length, 0)
+  }
+})
+
+test('the voice stops at the free amount for the day, so it never costs money', async () => {
+  const db = openDb()
+  const seen = []
+  for (let i = 0; i < 9; i += 1) seen.push((await say('a'.repeat(900), { db })).status)
+  assert.deepEqual(seen, [200, 200, 200, 200, 200, 200, 200, 429, 429])
+  assert.ok((await readUsage(db, 200000)).speechChars <= CHARS_PER_DAY)
+  assert.ok((CHARS_PER_DAY / 1000) * 1363.64 < 10000)
+  assert.equal((await say('short', { db })).status, 200)
+})
+
+test('a broken voice gives an error the app can fall back from', async () => {
+  assert.equal((await say('hi', { ai: () => { throw new Error('gsk_secret') } })).status, 502)
+  assert.equal((await say('hi', { ai: () => new Response('no', { status: 500 }) })).status, 502)
+})
+
+test('the mascot voice is higher, a little quicker, and never clips', () => {
+  const rate = 24000
+  const tone = Float32Array.from({ length: rate * 3 }, (_, i) => Math.sin((2 * Math.PI * 200 * i) / rate) * 0.5)
+  const out = mascotVoice(tone, rate)
+  const voiced = out.slice(0, Math.floor((rate * 3) / 1.14))
+  let crossings = 0
+  for (let i = 1; i < voiced.length; i += 1) if (voiced[i - 1] < 0 && voiced[i] >= 0) crossings += 1
+  const hertz = crossings / (voiced.length / rate)
+  assert.ok(Math.abs(hertz - 228) < 8, `${hertz} Hz`)
+  assert.ok(out.length < tone.length)
+  assert.ok(out.every((v) => Math.abs(v) <= 0.86))
+  assert.ok(mascotVoice(new Float32Array(100), rate).every((v) => v === 0))
 })

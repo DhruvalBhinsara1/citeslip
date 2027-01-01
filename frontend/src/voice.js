@@ -1,4 +1,6 @@
-// Voice on the website: record one question, then read the answer aloud with the device's own voice.
+// Voice on the website: record one question, then read the answer aloud.
+import { mascotVoice } from './mascotVoice.js'
+
 const TICK = 50
 
 /* Decides when a question has ended, from how loud each moment is. */
@@ -80,6 +82,8 @@ export function speakable(markdown) {
     .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, '')
     .replace(/^\s*(?:#{1,6}|[-*+>])\s+/gm, '')
     .replace(/(\*\*|__|[*`|~])/g, ' ')
+    .replace(/([a-z])([A-Z]{2,})/g, '$1 $2') // "FastAPI" is said "Fast API"
+    .replace(/\b([A-Z]{2,5})s\b/g, (_, letters) => `${[...letters].join(' ')}'s`) // and "APIs" letter by letter
     .split(/\n+/).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
     .flatMap((line) => line.match(/[^.!?।]+(?:[.!?।]+(?=\s|$)|[.!?।]+|$)/g)?.reduce((list, piece) => {
       // Chrome cuts long speech off, so it is spoken a sentence or two at a time.
@@ -93,23 +97,74 @@ export function speakable(markdown) {
 // ponytail: English unless the answer is in Hindi or Gujarati script; add scripts when someone needs them.
 const languageOf = (text) => (/[\u0900-\u097f]/.test(text) ? 'hi-IN' : /[\u0a80-\u0aff]/.test(text) ? 'gu-IN' : 'en')
 
-/* iPhones only speak after a tap has spoken once. */
+const MAX_CHARS = 1000 // the same as the Worker's
+let player
+
+/* Call this inside a tap: iPhones only play sound that a tap has started once. */
 export function unlockSpeech() {
+  player ??= new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 }) // so the mascot sounds the same on every device
+  void player.resume()
   if (!window.speechSynthesis) return
   window.speechSynthesis.cancel()
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '))
 }
 
-export async function speak(markdown, signal) {
+async function play(mp3, mascot, signal) {
+  const clear = await player.decodeAudioData(mp3)
+  signal.throwIfAborted()
+  await player.resume()
+  let sound = clear
+  if (mascot) {
+    const samples = mascotVoice(clear.getChannelData(0), clear.sampleRate)
+    sound = player.createBuffer(1, samples.length, clear.sampleRate)
+    sound.copyToChannel(samples, 0)
+  }
+  const source = player.createBufferSource()
+  source.buffer = sound
+  source.connect(player.destination)
+  const stop = () => source.stop()
+  signal.addEventListener('abort', stop, { once: true })
+  await new Promise((resolve) => {
+    source.onended = resolve
+    source.start()
+  })
+  signal.removeEventListener('abort', stop)
+}
+
+/* The voices this device has for the languages CiteSlip reads, English first. */
+export const deviceVoices = () => (window.speechSynthesis?.getVoices() ?? [])
+  .filter((v) => /^(en|hi|gu)\b/i.test(v.lang))
+  .toSorted((a, b) => b.lang.startsWith('en') - a.lang.startsWith('en') || a.name.localeCompare(b.name))
+
+/* Reads an answer in the chosen voice. getSpeech fetches the clear voice's MP3 for a text. */
+export async function readAloud(markdown, { voice, deviceVoice }, getSpeech, signal) {
+  const pieces = speakable(markdown)
+  const text = pieces.join(' ')
+  if (voice === 'off' || !text) return
+  // The mascot speaks English, and short enough answers. The device's voice covers everything else.
+  if (voice !== 'device' && text.length <= MAX_CHARS && languageOf(text) === 'en') {
+    try {
+      await play(await getSpeech(text, signal), voice === 'mascot', signal)
+      return
+    } catch {
+      if (signal.aborted) return // otherwise: used up for today, or offline
+    }
+  }
+  await speakOnDevice(pieces, deviceVoice, signal)
+}
+
+async function speakOnDevice(pieces, deviceVoice, signal) {
   const synth = window.speechSynthesis
   if (!synth) return
+  const chosen = synth.getVoices().find((v) => v.voiceURI === deviceVoice)
   const stop = () => synth.cancel()
   signal.addEventListener('abort', stop, { once: true })
-  for (const text of speakable(markdown)) {
+  for (const text of pieces) {
     if (signal.aborted) return
     await new Promise((resolve) => {
       const line = new SpeechSynthesisUtterance(text)
       line.lang = languageOf(text)
+      if (chosen?.lang.startsWith(line.lang.slice(0, 2))) line.voice = chosen
       const giveUp = setTimeout(() => { synth.cancel(); resolve() }, 5000) // no voice installed: don't hang
       line.onstart = () => clearTimeout(giveUp)
       line.onend = line.onerror = () => { clearTimeout(giveUp); resolve() }

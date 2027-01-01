@@ -114,7 +114,7 @@ export async function readUsage(db, tokensPerDay, now = Date.now()) {
   const at = Math.floor(now / 1000)
   const today = Math.floor((at + IST) / DAY)
   const thisHour = Math.floor((at + IST) / HOUR)
-  const [last24, limitRow, perDay, perHour, first, voiceRow] = (await db.batch([
+  const [last24, limitRow, perDay, perHour, first, voiceRow, speechRow] = (await db.batch([
     ...leftQueries(db, at),
     db.prepare(`SELECT (slot + ${IST}) / ${DAY} AS day, ${SUMS} FROM usage_slots WHERE slot >= ? GROUP BY day`)
       .bind((today - DAYS_SHOWN + 1) * DAY - IST),
@@ -122,6 +122,7 @@ export async function readUsage(db, tokensPerDay, now = Date.now()) {
       .bind((thisHour - HOURS_SHOWN + 1) * HOUR - IST),
     db.prepare('SELECT MIN(slot) AS slot FROM usage_slots'),
     db.prepare('SELECT * FROM voice_limits WHERE id = 1'),
+    db.prepare('SELECT chars FROM speech_days WHERE day = ?').bind(Math.floor(at / DAY)),
   ])).map((r) => r.results)
 
   const day = last24[0]
@@ -136,6 +137,7 @@ export async function readUsage(db, tokensPerDay, now = Date.now()) {
     tokensPerDay,
     ...workOutLeft(day, limits, tokensPerDay, at),
     since: first[0]?.slot ?? null,
+    speechChars: speechRow[0]?.chars ?? 0,
     voice: voice ? { limit: voice.requests_limit, left: Math.min(voice.requests_limit, voice.requests_left + Math.floor((at - voice.at) / (DAY / voice.requests_limit))) } : null,
     hours: Array.from({ length: HOURS_SHOWN }, (_, i) => {
       const hour = thisHour - HOURS_SHOWN + 1 + i

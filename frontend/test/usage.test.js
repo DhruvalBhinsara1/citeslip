@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker from '../worker/index.js'
 import { renderUsage, usageMood } from '../worker/admin.js'
@@ -9,7 +9,7 @@ import { readUsage, recordUsage, seconds } from '../worker/usage.js'
 // The part of Cloudflare D1 the Worker uses, on a real SQLite database.
 function openDb() {
   const sql = new DatabaseSync(':memory:')
-  for (const file of ['0001_usage.sql', '0002_voice.sql']) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
+  for (const file of readdirSync(new URL('../migrations/', import.meta.url)).sort()) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
   const prepare = (text, args = []) => ({
     bind: (...next) => prepare(text, next),
     run: () => ({ results: sql.prepare(text).all(...args) }),

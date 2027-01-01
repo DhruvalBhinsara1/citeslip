@@ -56,8 +56,11 @@ export const DEFAULT_SETTINGS = {
   enterToSend: true,
   autoScrollLong: true,
   showShortcuts: true,
+  voice: 'mascot',
+  deviceVoice: '',
 }
 
+const VOICES = new Set(['mascot', 'clear', 'device', 'off'])
 const FONT_FAMILIES = new Set(['sans', 'serif', 'mono'])
 const CHAT_WIDTHS = new Set([640, 760, 940, 1160])
 const LINE_HEIGHTS = new Set([1.5, 1.7, 1.9])
@@ -85,6 +88,8 @@ function sanitizeSettings(raw) {
     enterToSend: typeof raw.enterToSend === 'boolean' ? raw.enterToSend : DEFAULT_SETTINGS.enterToSend,
     autoScrollLong: typeof raw.autoScrollLong === 'boolean' ? raw.autoScrollLong : DEFAULT_SETTINGS.autoScrollLong,
     showShortcuts: typeof raw.showShortcuts === 'boolean' ? raw.showShortcuts : DEFAULT_SETTINGS.showShortcuts,
+    voice: VOICES.has(raw.voice) ? raw.voice : DEFAULT_SETTINGS.voice,
+    deviceVoice: typeof raw.deviceVoice === 'string' ? raw.deviceVoice.slice(0, 200) : '',
   }
 }
 

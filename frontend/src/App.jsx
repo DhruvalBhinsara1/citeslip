@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BookOpen, Clock, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
 import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
-import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, transcribe, uploadDocument } from './api'
-import { recordQuestion, speak, unlockSpeech } from './voice'
+import { ask, deleteDocument, fetchSpeech, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, transcribe, uploadDocument } from './api'
+import { readAloud, recordQuestion, unlockSpeech } from './voice'
 import ToolApproval from './components/ToolApproval'
 import { createMcpClient } from './mcp'
 import { loadOwnKey, OWN_KEY_STORAGE, saveOwnKey } from './ownKey'
@@ -662,7 +662,7 @@ export default function App() {
       if (!current()) return
       if (answer) {
         setVoice({ state: 'Speaking', active: true })
-        await speak(answer, signal)
+        await readAloud(answer, settings, fetchSpeech, signal)
       }
       if (current()) stopVoice()
     } catch (failure) {

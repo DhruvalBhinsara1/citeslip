@@ -34,7 +34,7 @@ In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**
 | --- | --- |
 | **Multi-format uploads** | `.pdf`, `.pptx` (with speaker notes), `.docx`, `.pages` (preview PDF or legacy XML), `.odt`, `.odp`, `.ods`, `.rtf`, `.html`, `.md`, `.txt`, `.csv`, `.json`, and code files |
 | **Browser-private cloud mode** | Files are parsed locally (`pdf.js`, `JSZip`, XML/HTML parsers), stored in `IndexedDB`, and ranked with BM25 |
-| **Voice on the website** | One tap, one question: the browser records it, Groq Whisper (`/api/transcribe`) writes it down, and the device reads the answer aloud. Recordings are not stored |
+| **Voice on the website** | One tap, one question: the browser records it, Groq Whisper (`/api/transcribe`) writes it down, and the answer is read aloud in the mascot's 16-bit voice (`/api/speak`, Deepgram Aura on Workers AI, shaped in `src/mascotVoice.js`), a clear voice, or the device's own. A daily cap keeps it inside Cloudflare's free amount. Nothing is stored |
 | **Local voice & vector mode** | FastAPI, LangChain, `all-MiniLM-L6-v2` embeddings, ChromaDB, LiveKit Agents, Silero VAD, Groq Whisper, and Piper TTS |
 | **Inline document preview** | Click a citation to open that PDF page, or the extracted slide or page, beside the chat |
 | **Command Palette & Settings** | `⌘K` / `Ctrl+K` quick jump, `⌘,` / `Ctrl+,` settings for typography, layout widths, your own AI key, MCP servers, and Markdown/JSON chat backup |

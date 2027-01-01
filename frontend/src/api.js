@@ -83,6 +83,13 @@ async function request(path, body, signal, options) {
   return parseResponse(response, options)
 }
 
+// The answer as an MP3, in the clear voice.
+export async function fetchSpeech(text, signal) {
+  const response = await fetch(API_URL + '/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal })
+  if (!response.ok) throw new ApiError('That voice is not available.', { status: response.status })
+  return response.arrayBuffer()
+}
+
 export async function transcribe(audio, filenames, signal) {
   let response
   try {

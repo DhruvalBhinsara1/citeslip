@@ -5,7 +5,7 @@
   },
   {
     "title": "How your files stay private",
-    "body": "On the CiteSlip website, your files and the text in them are stored in your browser (IndexedDB), not on a server. Deleting a file removes it from your browser right away. When you ask a question, only the question and the best-matching excerpts go to Groq over HTTPS to write the answer. If you ask by voice, the recording and your file names go to Groq to be turned into text, and CiteSlip does not store them. The file names help it spell words the way your documents do. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
+    "body": "On the CiteSlip website, your files and the text in them are stored in your browser (IndexedDB), not on a server. Deleting a file removes it from your browser right away. When you ask a question, only the question and the best-matching excerpts go to Groq over HTTPS to write the answer. If you ask by voice, the recording and your file names go to Groq to be turned into text, and CiteSlip does not store them. The file names help it spell words the way your documents do. The text of a spoken answer goes to Cloudflare, where CiteSlip runs, to be read aloud, and is not stored. Choose your device's voice in Settings to avoid that. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
   },
   {
     "title": "How to use chat",
@@ -13,7 +13,7 @@
   },
   {
     "title": "How to use voice",
-    "body": "Select Start voice, allow the microphone, and ask one question. CiteSlip stops listening when you pause, writes the question down, answers it with its sources, and reads the answer aloud. Select Stop to end it early. Voice works best in English. Groq Whisper turns the recording into text, and your device's own voice reads the answer. CiteSlip does not store the recording. Everyone shares a free daily number of voice questions, separate from typed ones. When you run CiteSlip on your own computer, voice is a live conversation with LiveKit, Silero VAD, Groq Whisper, and Piper."
+    "body": "Select Start voice, allow the microphone, and ask one question. CiteSlip stops listening when you pause, writes the question down, answers it with its sources, and reads the answer aloud. Select Stop to end it early. Voice works best in English. Groq Whisper turns the recording into text. The reading voice is CiteSlip's mascot, and you can pick a clear voice, your device's voice, or none in Settings. The mascot and clear voices are Deepgram Aura on Cloudflare, with a free amount each day. Your device's voice reads long answers, and everything once that is used up. CiteSlip does not store the recording. Everyone shares a free daily number of voice questions, separate from typed ones. When you run CiteSlip on your own computer, voice is a live conversation with LiveKit, Silero VAD, Groq Whisper, and Piper."
   },
   {
     "title": "Frontend and backend",

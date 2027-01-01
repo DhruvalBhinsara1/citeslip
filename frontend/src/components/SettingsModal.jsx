@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { API_URL, getHealth, IS_BROWSER_MODE } from '../api'
 import AiKeySettings from './AiKeySettings'
+import VoiceSetting from './VoiceSetting'
 import { Skeleton } from './Skeleton'
 import { foldAway, useFadeOut } from '../motion'
 import {
@@ -458,9 +459,11 @@ export default function SettingsModal({
                   </div>
                 </div>
 
+                {IS_BROWSER_MODE && <VoiceSetting voice={settings.voice} deviceVoice={settings.deviceVoice} onChange={update} />}
+
                 <div className="settings-row">
                   <div className="settings-label">
-                    <strong>Mascot</strong>
+                    <strong>Mascot on screen</strong>
                     <span>The pixel robot on the message box and beside answers.</span>
                   </div>
                   <label className="settings-switch">

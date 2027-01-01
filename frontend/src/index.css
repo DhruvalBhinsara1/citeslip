@@ -3989,3 +3989,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   .slim-clear { min-width: 40px; min-height: 40px; justify-content: center; }
   .slim-btn { width: 40px; height: 40px; }
 }
+
+.voice-setting { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 300px; }
+.voice-setting .settings-input { width: auto; max-width: 210px; }
+@media (max-width: 680px) { .voice-setting { justify-content: flex-start; flex: none; } }

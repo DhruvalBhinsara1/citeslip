@@ -1,4 +1,5 @@
 // The private usage page: sign in, see what is used and left, sign out.
+import { CHARS_PER_DAY } from './speak.js'
 import { DAY, HOUR, readUsage, tokensPerDay } from './usage.js'
 
 const COOKIE = 'citeslip_admin'
@@ -219,7 +220,7 @@ export function renderUsage(u) {
 <dl class="facts">
 <div><dt>Tokens, last 24 hours</dt><dd><b>${num(u.tokensLeft)} left</b><div class="meter" role="meter" aria-label="Tokens used" aria-valuemin="0" aria-valuemax="${u.tokensPerDay}" aria-valuenow="${Math.min(u.day.tokens, u.tokensPerDay)}"><i style="width:${tokensShare.toFixed(1)}%"></i></div>${num(u.day.tokens)} used of ${num(u.tokensPerDay)}</dd></div>
 <div><dt>Questions a minute</dt><dd><b>${perMinute === null ? 'Not known yet' : num(perMinute)}</b>${u.perQuestion ? `The most Groq allows, for all visitors together. Each uses about ${num(u.perQuestion)} tokens.` : 'The most Groq allows, for all visitors together.'}</dd></div>
-<div><dt>Voice questions</dt><dd><b>${u.voice ? `${num(u.voice.left)} left` : 'None yet'}</b>${u.voice ? `Of ${num(u.voice.limit)} a day. ` : ''}Turning speech into text has its own limit on Groq.</dd></div>
+<div><dt>Voice questions</dt><dd><b>${u.voice ? `${num(u.voice.left)} left` : 'None yet'}</b>${u.voice ? `Of ${num(u.voice.limit)} a day. ` : ''}The reading voice has used ${num(u.speechChars)} of ${num(CHARS_PER_DAY)} free letters today.</dd></div>
 <div><dt>Problems, last 24 hours</dt><dd><b>${problems ? num(problems) : 'None'}</b>${problems ? `${num(u.day.refused)} turned away by Groq’s limit, ${plural(u.day.failed, 'other error')}.` : 'Every question to Groq got an answer.'}</dd></div>
 </dl>
 <div class="charts">
