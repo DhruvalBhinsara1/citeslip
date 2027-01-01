@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Coffee,
-  Eye,
   FileText,
   Info,
   Loader2,
@@ -21,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import AdSlot from './AdSlot'
+import { foldAway, useFadeOut } from '../motion'
 import { MascotAvatar } from './PixelMascot'
 import { SourceListSkeleton } from './Skeleton'
 import { readBoolPref, SOURCES_STORAGE_KEY, writeBoolPref } from '../settings'
@@ -62,6 +62,7 @@ export default function WorkspaceSidebar({
 }) {
   const [sourcesOpen, setSourcesOpen] = useState(() => readBoolPref(SOURCES_STORAGE_KEY, true))
   const [dragOver, setDragOver] = useState(false)
+  const backdrop = useFadeOut(open)
   const [armedDelete, setArmedDelete] = useState('')
   const armedTimer = useRef(null)
 
@@ -115,7 +116,7 @@ export default function WorkspaceSidebar({
 
   return (
     <>
-      {open && <div className="rail-backdrop" aria-hidden="true" onClick={onClose} />}
+      {backdrop.mounted && <div className={`rail-backdrop${backdrop.closing ? ' fade-away' : ''}`} inert={backdrop.closing} aria-hidden="true" onClick={onClose} />}
       <aside className={`rail${open ? ' is-open' : ''}`} aria-label="CiteSlip workspace">
         <div className="rail-top">
           <span className="rail-brand">
@@ -167,7 +168,7 @@ export default function WorkspaceSidebar({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            aria-label="Sources"
+            aria-label="Files"
           >
             <div className="rail-group-head">
               <button
@@ -176,15 +177,15 @@ export default function WorkspaceSidebar({
                 aria-expanded={sourcesOpen}
                 onClick={() => setSourcesOpen((prev) => !prev)}
               >
-                <ChevronDown size={13} className={`rail-caret${sourcesOpen ? ' is-open' : ''}`} aria-hidden="true" />
-                <span>Sources</span>
+                <span>Files</span>
                 {documents.length > 0 && <em>{documents.length}</em>}
+                <ChevronDown size={13} className={`rail-caret${sourcesOpen ? ' is-open' : ''}`} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 className="rail-mini-add"
-                aria-label={uploading ? 'Indexing PDF' : 'Upload PDF'}
-                title="Upload PDF"
+                aria-label={uploading ? 'Adding your file' : 'Add a file'}
+                title="Add a file"
                 onClick={() => {
                   setSourcesOpen(true)
                   onUploadClick()
@@ -195,7 +196,7 @@ export default function WorkspaceSidebar({
               </button>
             </div>
 
-            {sourcesOpen && (
+            <div className={`rail-fold${sourcesOpen ? '' : ' is-shut'}`} inert={!sourcesOpen}>
               <div className="rail-sources-body">
                 {uploading && <span className="progress-shimmer" role="progressbar" aria-label="Indexing PDF" />}
                 {uploadNotice && (() => {
@@ -222,7 +223,7 @@ export default function WorkspaceSidebar({
                           type="button"
                           className="library-notice-close"
                           aria-label="Dismiss notice"
-                          onClick={onDismissNotice}
+                          onClick={(event) => foldAway(event.currentTarget.closest('.library-notice'), onDismissNotice)}
                         >
                           <X size={12} aria-hidden="true" />
                         </button>
@@ -247,7 +248,7 @@ export default function WorkspaceSidebar({
                     disabled={uploading || resetting}
                   >
                     <Upload size={14} aria-hidden="true" />
-                    <span>Upload or drop a PDF</span>
+                    <span>Add or drop a file</span>
                   </button>
                 )}
                 {documents.length > 0 && (
@@ -276,7 +277,6 @@ export default function WorkspaceSidebar({
                                 {doc.status === 'indexed' ? `${doc.pages}p` : 'no text'}
                               </small>
                             )}
-                            {previewable && !isArmed && <Eye size={13} className="rail-doc-eye" aria-hidden="true" />}
                           </button>
                           {onDeleteDoc && (
                             <button
@@ -306,7 +306,7 @@ export default function WorkspaceSidebar({
                   </ul>
                 )}
               </div>
-            )}
+            </div>
           </section>
 
           <section className="rail-group rail-chats" aria-label="Recent chats">
@@ -387,6 +387,17 @@ export default function WorkspaceSidebar({
               {theme === 'dark' ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
             </button>
           </div>
+          <div className="rail-foot">
+            <a
+              href="https://buymeacoffee.com/dhruvalbhinsara"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rail-foot-btn is-grow"
+            >
+              <Coffee size={14} aria-hidden="true" />
+              <span>Buy me a coffee</span>
+            </a>
+          </div>
           <div className="rail-credit">
             <span>by</span>
             <a
@@ -405,15 +416,6 @@ export default function WorkspaceSidebar({
               SARIV
             </a>
           </div>
-          <a
-            href="https://buymeacoffee.com/dhruvalbhinsara"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rail-coffee-link"
-          >
-            <Coffee size={12} aria-hidden="true" />
-            <span>Buy me a coffee</span>
-          </a>
         </footer>
       </aside>
     </>

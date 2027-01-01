@@ -112,8 +112,8 @@ export default function MessageInput({
                 className="composer-attach"
                 onClick={onUploadPdf}
                 disabled={blocked || uploading}
-                aria-label={uploading ? 'Indexing PDF' : 'Upload PDF'}
-                title={uploading ? 'Indexing PDF…' : 'Upload PDF'}
+                aria-label={uploading ? 'Adding your file' : 'Add a file'}
+                title={uploading ? 'Adding your file…' : 'Add a file'}
               >
                 <Paperclip size={16} aria-hidden="true" />
               </button>

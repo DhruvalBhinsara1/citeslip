@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { IS_BROWSER_MODE } from '../api'
 import { providerOf } from '../ownKey'
+import { useFadeOut } from '../motion'
 
 const wait = (s) => (s < 90 ? `${s} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 3600)} hours`)
 
@@ -16,6 +17,7 @@ function Squares({ total, on, label, className }) {
 /* What's left: the whole site's questions for the day, and this visitor's for the minute. */
 export default function QuotaMeter({ quota, shared, cooldownSeconds = 0, onOpen, ownKey, onUseFree, onOpenKeySettings }) {
   const [open, setOpen] = useState(false)
+  const { mounted, closing } = useFadeOut(open)
   const wrap = useRef(null)
 
   useEffect(() => {
@@ -47,8 +49,8 @@ export default function QuotaMeter({ quota, shared, cooldownSeconds = 0, onOpen,
           <KeyRound size={13} aria-hidden="true" />
           <span>{name}</span>
         </button>
-        {open && (
-          <div className="quota-popover" role="dialog" aria-label="Your AI key">
+        {mounted && (
+          <div className={`quota-popover${closing ? ' fade-away' : ''}`} inert={closing} role="dialog" aria-label="Your AI key">
             <p>{name} is answering</p>
             <small>Model: {ownKey.model}. CiteSlip’s free questions aren’t used.</small>
             <div className="quota-actions">
@@ -90,8 +92,8 @@ export default function QuotaMeter({ quota, shared, cooldownSeconds = 0, onOpen,
         </span>
         <span>{day && text.endsWith(' left today') ? <>{day.left} left<span className="quota-long"> today</span></> : text}</span>
       </button>
-      {open && (
-        <div className="quota-popover" role="dialog" aria-label="Question limits">
+      {mounted && (
+        <div className={`quota-popover${closing ? ' fade-away' : ''}`} inert={closing} role="dialog" aria-label="Question limits">
           {day && (
             <div className="quota-day">
               <p><b>{day.left}</b> of {day.limit} questions left today</p>

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#FE5E2A" />
     <meta name="author" content="Dhruval Bhinsara" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-    <meta name="description" content="Chat with PDFs, PowerPoint decks, Word docs, Apple Pages, Markdown, and CSVs privately in your browser. Get grounded answers with exact page citations. Free." />
+    <meta name="description" content="Ask questions about PDFs, PowerPoint decks, Word docs, Apple Pages, Markdown and CSVs. Every answer cites the page it came from, and your files stay in your browser. Free." />
     <meta name="keywords" content="private PDF chat, local RAG, document assistant, chat with PDFs free, IndexedDB RAG, citation AI, PPTX Q&amp;A, DOCX Q&amp;A, CiteSlip, SARIV" />
     <link rel="canonical" href="https://citeslip.ai-mcp-server.workers.dev/" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -17,17 +17,17 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://citeslip.ai-mcp-server.workers.dev/" />
-    <meta property="og:title" content="CiteSlip — Private AI PDF &amp; Document Chat with Citations" />
-    <meta property="og:description" content="Upload PDFs, slides, Word docs, Apple Pages, Markdown, or CSVs directly in your browser. Ask by text or voice and verify every answer beside the exact page." />
+    <meta property="og:title" content="CiteSlip: Private AI PDF &amp; Document Chat with Citations" />
+    <meta property="og:description" content="Add PDFs, slides, Word docs, Apple Pages, Markdown or CSVs, ask a question, and check the answer beside the page it came from." />
     <meta property="og:image" content="https://citeslip.ai-mcp-server.workers.dev/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="CiteSlip workspace showing Ask your PDFs headline, orange grid canvas, and pixel book mascot" />
+    <meta property="og:image:alt" content="CiteSlip: the headline Ask your PDFs, beside a page with one line highlighted and an orange slip citing that page" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="CiteSlip — Private AI PDF &amp; Document Chat with Citations" />
-    <meta name="twitter:description" content="Private browser-local Q&amp;A for PDFs, PPTX, DOCX, Apple Pages, Markdown, and CSVs with clickable page and slide citations. Free to try." />
+    <meta name="twitter:title" content="CiteSlip: Private AI PDF &amp; Document Chat with Citations" />
+    <meta name="twitter:description" content="Ask questions about PDFs, slides, Word docs, Apple Pages, Markdown and CSVs. Click a citation to open the page or slide. Free." />
     <meta name="twitter:image" content="https://citeslip.ai-mcp-server.workers.dev/og-image.jpg" />
-    <title>CiteSlip — Private AI PDF &amp; Document Chat with Citations</title>
+    <title>CiteSlip: Private AI PDF &amp; Document Chat with Citations</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -36,7 +36,7 @@
             "@type": "WebSite",
             "name": "CiteSlip",
             "url": "https://citeslip.ai-mcp-server.workers.dev/",
-            "description": "Free, private browser-local AI assistant for asking questions across PDFs, slides, Word docs, Apple Pages, Markdown, and CSV files with page citations."
+            "description": "Ask questions about PDFs, slides, Word docs, Apple Pages, Markdown and CSV files, and get answers that cite the page. Free, and your files stay in your browser."
           },
           {
             "@type": "SoftwareApplication",
@@ -52,10 +52,10 @@
               "priceCurrency": "USD"
             },
             "featureList": [
-              "Browser-local document parsing and indexing with IndexedDB",
+              "Files are read and stored in your browser",
               "PDF, PPTX, DOCX, Apple Pages, ODT, ODP, ODS, Markdown, CSV, TSV, and code file support",
-              "Grounded answers with clickable filename and page or slide citations",
-              "Side-by-side rendered preview with Raw source toggle and speaker notes",
+              "Answers with clickable file, page and slide citations",
+              "Document preview beside the chat, with speaker notes",
               "Text and voice Q&A modes",
               "Light and dark themes with Cmd+K command palette"
             ],
@@ -81,7 +81,7 @@
                 "name": "Does CiteSlip upload my PDFs or documents to a server?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No. In the live web app, documents are parsed, chunked, and stored locally inside your browser using IndexedDB. Your files stay on your device."
+                  "text": "No. The live web app reads and stores your files inside your browser. When you ask a question, only the question and the best-matching excerpts are sent to an AI service to write the answer."
                 }
               },
               {
@@ -97,7 +97,7 @@
                 "name": "How do citations work in CiteSlip?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Every answer includes clickable citation pills referencing the exact filename and page or slide number. Clicking a pill opens the source right beside the chat so you can verify the text directly."
+                  "text": "Each answer lists the file and the page or slide it came from. Click one to open that page beside the chat and check the text yourself."
                 }
               },
               {
@@ -105,7 +105,7 @@
                 "name": "Is CiteSlip free to use?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. CiteSlip is free to use with transparent per-minute and burst rate limits to keep shared capacity responsive."
+                  "text": "Yes. Everyone shares a free number of questions each day, and the app shows how many are left. You can also add your own AI key and use your own limits."
                 }
               }
             ]
@@ -188,9 +188,9 @@
     </div>
     <noscript>
       <main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.6;color:#181210">
-        <h1>CiteSlip — Private AI PDF &amp; Document Chat with Citations</h1>
-        <p>Ask questions across PDFs, PowerPoint decks (.pptx), Word docs (.docx), Apple Pages (.pages), OpenDocument files (.odt, .odp, .ods), Markdown, CSV/TSV, and source code files privately in your browser. Files are parsed and indexed locally using IndexedDB and are never stored on a server.</p>
-        <p>Every answer includes clickable page or slide citations that open the source right beside your chat, with rendered headings, bullets, tables, speaker notes, and a Raw source toggle.</p>
+        <h1>CiteSlip: Private AI PDF &amp; Document Chat with Citations</h1>
+        <p>Ask questions across PDFs, PowerPoint decks (.pptx), Word docs (.docx), Apple Pages (.pages), OpenDocument files (.odt, .odp, .ods), Markdown, CSV/TSV, and source code files. Your files are read and stored in your browser, never on a server.</p>
+        <p>Each answer lists the page or slide it came from. Click one to open it beside the chat.</p>
         <p>Built by <a href="https://dhruvalbhinsara.vercel.app/">Dhruval Bhinsara</a> at <a href="https://sariv-web.vercel.app/">SARIV</a>. Source code on <a href="https://github.com/DhruvalBhinsara1/citeslip">GitHub</a>.</p>
       </main>
     </noscript>

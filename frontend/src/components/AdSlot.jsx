@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Coffee, Megaphone, X } from 'lucide-react'
+import { foldAway } from '../motion'
 
 const IS_BROWSER_HOSTED = import.meta.env.VITE_STORAGE_MODE === 'browser'
 const ADS_EXPLICIT = import.meta.env.VITE_ADS_ENABLED
@@ -60,6 +61,20 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
 
   if (!visible) return null
 
+  const close = (event) => foldAway(event.currentTarget.closest('[data-slot]'), () => setDismissed(true), 380)
+  if (liveBanner && !showAdFrame) {
+    return (
+      <aside className="support-line" data-slot={placement} aria-label="Support CiteSlip">
+        <span>CiteSlip is free. <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Buy me a coffee</a><i> to help cover the AI costs</i></span>
+        {dismissible && (
+          <button type="button" className="ad-slot-close" aria-label="Hide this" title="Hide this" onClick={close}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        )}
+      </aside>
+    )
+  }
+
   const isSidebar = placement === 'sidebar'
   const sizeLabel = isSidebar ? '240 × 100' : '728 × 90 · non-adult'
   const fitsDesktopBanner = showAdFrame && containerWidth >= 520
@@ -96,7 +111,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
               className="ad-slot-close"
               aria-label="Hide banner"
               title="Hide banner"
-              onClick={() => setDismissed(true)}
+              onClick={close}
             >
               <X size={11} aria-hidden="true" />
             </button>
@@ -113,7 +128,7 @@ export default function AdSlot({ placement = 'banner', className = '', dismissib
           <div className="sponsor-fallback">
             <div className="sponsor-fallback-copy">
               <strong>Keep CiteSlip free &amp; private</strong>
-              <span>No server PDF storage. Tips help cover API costs.</span>
+              <span>CiteSlip doesn’t store your PDFs. Tips help cover API costs.</span>
             </div>
             <a
               href={SUPPORT_URL}

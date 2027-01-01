@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BookOpen, Clock, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
 import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
-import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, listDocuments, resetSession, SAMPLE_NAME, uploadDocument } from './api'
+import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, uploadDocument } from './api'
 import ToolApproval from './components/ToolApproval'
 import { createMcpClient } from './mcp'
 import { loadOwnKey, OWN_KEY_STORAGE, saveOwnKey } from './ownKey'
 import About from './components/About'
 import AdSlot from './components/AdSlot'
+import { foldAway } from './motion'
 import ChatWindow from './components/ChatWindow'
 import CommandPalette from './components/CommandPalette'
 import DocPreview from './components/DocPreview'
@@ -453,7 +454,7 @@ export default function App() {
     try {
       for (const file of files) {
         if (controller.signal.aborted) break
-        setUploadNotice({ tone: 'info', text: `Uploading & indexing ${file.name}…` })
+        setUploadNotice({ tone: 'info', text: `Reading ${file.name}…` })
         try {
           const data = await uploadDocument(file, controller.signal)
           if (Array.isArray(data.documents)) setDocuments(data.documents)
@@ -477,12 +478,12 @@ export default function App() {
         } else if (warnings.length) {
           setUploadNotice({
             tone: 'warn',
-            text: `Uploaded ${warnings.join(', ')}. No extractable text found (it may be scanned).`,
+            text: `Added ${warnings.join(', ')}, but found no readable text. Scanned pages have none.`,
           })
         } else if (indexed === 1) {
-          setUploadNotice({ tone: 'ok', text: `Indexed ${files[0].name}. Ready to ask.` })
+          setUploadNotice({ tone: 'ok', text: `Added ${files[0].name}. Ready to ask.` })
         } else if (indexed > 1) {
-          setUploadNotice({ tone: 'ok', text: `Indexed ${indexed} files. Ready to ask.` })
+          setUploadNotice({ tone: 'ok', text: `Added ${indexed} files. Ready to ask.` })
         }
       }
     } finally {
@@ -788,7 +789,7 @@ export default function App() {
           <div className="canvas-drop-overlay" aria-hidden="true">
             <div className="canvas-drop-card">
               <Upload size={26} />
-              <strong>Drop files to index in CiteSlip</strong>
+              <strong>Drop files to add them</strong>
               <small>PDF, PPTX, DOCX, Pages, Markdown, CSV, code &amp; text files</small>
             </div>
           </div>
@@ -813,15 +814,15 @@ export default function App() {
               </span>
             )}
             {currentTitle && <span className="slim-title">{currentTitle}</span>}
-            <button
+            {!sidebarOpen && <button
               type="button"
-              className={`slim-source-chip${documents.length ? ' has-docs' : ''}`}
+              className="slim-source-chip"
               aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen((prev) => !prev)}
             >
               <BookOpen size={13} aria-hidden="true" />
-              <span>{documents.length ? `${documents.length} PDF${documents.length === 1 ? '' : 's'} ready` : 'Add PDFs'}</span>
-            </button>
+              <span>{documents.length ? `${documents.length} file${documents.length === 1 ? '' : 's'}` : 'Files'}</span>
+            </button>}
           </div>
           <div className="slim-right">
             {messages.length > 0 && (
@@ -870,7 +871,7 @@ export default function App() {
                 type="button"
                 className="rate-limit-dismiss"
                 aria-label="Dismiss rate limit notice"
-                onClick={() => setRateLimit(null)}
+                onClick={(event) => foldAway(event.currentTarget.closest('.rate-limit-banner'), () => setRateLimit(null))}
               >
                 <X size={13} aria-hidden="true" />
               </button>
@@ -884,7 +885,7 @@ export default function App() {
           {error && (
             <div className="error-message" role="alert">
               <span>{error}</span>
-              <button type="button" className="error-dismiss" aria-label="Dismiss error" onClick={() => setError('')}>
+              <button type="button" className="error-dismiss" aria-label="Dismiss error" onClick={(event) => foldAway(event.currentTarget.closest('.error-message'), () => setError(''))}>
                 <X size={14} aria-hidden="true" />
               </button>
             </div>
@@ -897,12 +898,10 @@ export default function App() {
                 type="button"
                 className="error-dismiss"
                 aria-label="Dismiss voice error"
-                onClick={() => {
+                onClick={(event) => foldAway(event.currentTarget.closest('.error-message'), () => {
                   setVoiceIssue('')
-                  if (!voice.active && voice.state === 'Error') {
-                    setVoice({ state: 'Disconnected', active: false })
-                  }
-                }}
+                  setVoice((now) => (!now.active && now.state === 'Error' ? { state: 'Disconnected', active: false } : now))
+                })}
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -925,12 +924,12 @@ export default function App() {
             enterToSend={settings.enterToSend}
             showMascot={settings.showMascot}
             showShortcuts={settings.showShortcuts}
-            voice={
+            voice={!IS_BROWSER_MODE && ( /* voice needs the local worker */
               <VoiceControl state={voice.state} active={voice.active} start={startVoice}
                 stop={() => stopVoice()} blocked={resetting} audioBlocked={audioBlocked}
                 hideIdleStatus
                 enableAudio={() => live.current?.room.startAudio().catch(() => setAudioBlocked(true))} />
-            }
+            )}
           />
           <AdSlot placement="banner" theme={theme} />
         </div>

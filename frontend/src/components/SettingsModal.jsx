@@ -24,6 +24,7 @@ import {
 import { API_URL, getHealth, IS_BROWSER_MODE } from '../api'
 import AiKeySettings from './AiKeySettings'
 import { Skeleton } from './Skeleton'
+import { foldAway, useFadeOut } from '../motion'
 import {
   countSensitiveKeys,
   DEFAULT_SETTINGS,
@@ -100,6 +101,7 @@ export default function SettingsModal({
   chats,
   documentsCount,
 }) {
+  const { mounted, closing } = useFadeOut(open)
   const [tab, setTab] = useState(initialTab)
   const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState('')
@@ -150,7 +152,7 @@ export default function SettingsModal({
     return () => controller.abort()
   }, [open, tab])
 
-  if (!open) return null
+  if (!mounted) return null
 
   const update = (patch) => onChangeSettings({ ...settings, ...patch })
   const chatEntriesCount = Object.values(chats || {}).filter((c) => c?.messages?.length > 0).length
@@ -169,7 +171,7 @@ export default function SettingsModal({
     onChangeMcpServers(Array.from(existingByName.values()))
     const notes = [`Imported ${result.servers.length} MCP server${result.servers.length === 1 ? '' : 's'}.`]
     if (result.errors.length) notes.push(`Skipped ${result.errors.length}: ${result.errors[0]}`)
-    if (result.sensitiveKeys > 0) notes.push('Sensitive keys were detected and masked in the UI.')
+    if (result.sensitiveKeys > 0) notes.push('Secret keys are hidden on screen.')
     setImportFeedback({ tone: result.errors.length || result.sensitiveKeys ? 'warn' : 'ok', text: notes.join(' ') })
     setImportText('')
     if (!result.errors.length) setImportOpen(false)
@@ -245,7 +247,8 @@ export default function SettingsModal({
 
   return (
     <div
-      className="settings-backdrop"
+      className={`settings-backdrop${closing ? ' fade-away' : ''}`}
+      inert={closing}
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
@@ -304,7 +307,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Reading font size</strong>
-                    <span>Adjust answer and chat readability live ({settings.fontSize}px).</span>
+                    <span>Text size for questions and answers.</span>
                   </div>
                   <div className="settings-slider">
                     <input
@@ -323,7 +326,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Reading font style</strong>
-                    <span>Choose sans-serif, editorial serif, or monospace for replies.</span>
+                    <span>The font used for answers.</span>
                   </div>
                   <div className="settings-segmented" role="group" aria-label="Reading font style">
                     {[
@@ -346,7 +349,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Line spacing</strong>
-                    <span>Space between lines in assistant replies.</span>
+                    <span>Space between lines in answers.</span>
                   </div>
                   <div className="settings-segmented" role="group" aria-label="Line spacing">
                     {[
@@ -369,7 +372,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Chat column width</strong>
-                    <span>Widen for side-by-side notes and code blocks, or narrow for focus.</span>
+                    <span>How wide the chat gets on a large screen.</span>
                   </div>
                   <div className="settings-segmented" role="group" aria-label="Chat column width">
                     {[
@@ -393,7 +396,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Sidebar width</strong>
-                    <span>Resize the Sources and Recent rail ({settings.sidebarWidth}px).</span>
+                    <span>Width of the list of files and chats.</span>
                   </div>
                   <div className="settings-slider">
                     <input
@@ -412,7 +415,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Message spacing</strong>
-                    <span>Control vertical gap between conversation turns.</span>
+                    <span>Space between questions and answers.</span>
                   </div>
                   <div className="settings-segmented" role="group" aria-label="Message spacing">
                     {[
@@ -435,7 +438,7 @@ export default function SettingsModal({
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Background grid</strong>
-                    <span>Subtle moving accent grid behind the chat canvas.</span>
+                    <span>The faint grid on the home page.</span>
                   </div>
                   <div className="settings-segmented" role="group" aria-label="Background grid">
                     {[
@@ -457,8 +460,8 @@ export default function SettingsModal({
 
                 <div className="settings-row">
                   <div className="settings-label">
-                    <strong>Mascot companion</strong>
-                    <span>Show or hide the pixel mascot for a minimal reading view.</span>
+                    <strong>Mascot</strong>
+                    <span>The pixel robot on the message box and beside answers.</span>
                   </div>
                   <label className="settings-switch">
                     <input
@@ -478,7 +481,7 @@ export default function SettingsModal({
                     disabled={JSON.stringify(settings) === JSON.stringify(DEFAULT_SETTINGS)}
                   >
                     <RotateCcw size={13} aria-hidden="true" />
-                    <span>Reset layout defaults</span>
+                    <span>Reset to defaults</span>
                   </button>
                 </div>
               </div>
@@ -527,7 +530,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                         type="button"
                         className="library-notice-close"
                         aria-label="Dismiss message"
-                        onClick={() => setImportFeedback(null)}
+                        onClick={(event) => foldAway(event.currentTarget.closest('.library-notice'), () => setImportFeedback(null))}
                       >
                         <X size={12} aria-hidden="true" />
                       </button>
@@ -557,7 +560,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                           Cancel
                         </button>
                         <button type="button" className="settings-btn is-primary" onClick={() => handleImportJson()}>
-                          Validate &amp; import
+                          Import
                         </button>
                       </div>
                     </div>
@@ -641,12 +644,12 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                 {totalSensitive > 0 && (
                   <p className="settings-warn-inline">
                     <AlertTriangle size={14} aria-hidden="true" />
-                    <span>{totalSensitive} sensitive key{totalSensitive === 1 ? '' : 's'} detected in browser storage. Exports redact them automatically.</span>
+                    <span>{totalSensitive} secret key{totalSensitive === 1 ? ' is' : 's are'} saved in this browser. Exports hide {totalSensitive === 1 ? 'it' : 'them'}.</span>
                   </p>
                 )}
 
                 {!mcpServers.length ? (
-                  <p className="settings-empty">No MCP servers imported yet. Paste a config or add one manually above.</p>
+                  <p className="settings-empty">No MCP servers yet. Import a config or add one above.</p>
                 ) : (
                   <>
                     <ul className="mcp-list">
@@ -723,7 +726,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                     <div className="settings-foot-inline">
                       <button type="button" className="settings-btn" onClick={handleCopyMcp}>
                         {copiedExport ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                        <span>{copiedExport ? 'Copied JSON' : 'Copy redacted JSON'}</span>
+                        <span>{copiedExport ? 'Copied JSON' : 'Copy JSON without keys'}</span>
                       </button>
                       <button
                         type="button"
@@ -759,7 +762,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Start at top of long replies</strong>
-                    <span>Automatically align long answers to their first line so you don’t have to scroll up.</span>
+                    <span>Long answers open at their first line, so you don’t have to scroll up.</span>
                   </div>
                   <label className="settings-switch">
                     <input
@@ -774,7 +777,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                 <div className="settings-row">
                   <div className="settings-label">
                     <strong>Show keyboard shortcut hints</strong>
-                    <span>Display keycaps like ⌘K and ↵ send in the sidebar and composer.</span>
+                    <span>Show keys like ⌘K and ↵ in the sidebar and message box.</span>
                   </div>
                   <label className="settings-switch">
                     <input
@@ -800,8 +803,8 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
                 {onStartTour && (
                   <div className="settings-row">
                     <div className="settings-label">
-                      <strong>Interactive walkthrough</strong>
-                      <span>Replay the 6-step visual tour of CiteSlip.</span>
+                      <strong>Tour</strong>
+                      <span>See the six steps again.</span>
                     </div>
                     <button type="button" className="settings-btn" onClick={onStartTour}>
                       <Compass size={14} aria-hidden="true" />
@@ -816,7 +819,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
               <div className="settings-section">
                 <div className="settings-status-card">
                   <div className="settings-status-head">
-                    <strong>{IS_BROWSER_MODE ? 'Private cloud mode (IndexedDB)' : 'Local backend'}</strong>
+                    <strong>{IS_BROWSER_MODE ? 'Files are stored in this browser' : 'Local backend'}</strong>
                     <span className={`status-pill${health.data ? ' is-ok' : health.error ? ' is-err' : ''}`}>
                       {health.loading ? (
                         <><Loader2 size={11} className="spin" aria-hidden="true" /> Checking</>
@@ -847,7 +850,7 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
 
                 <div className="settings-row">
                   <div className="settings-label">
-                    <strong>Export study notes (Markdown)</strong>
+                    <strong>Export chats (Markdown)</strong>
                     <span>Download all {chatEntriesCount} saved conversation{chatEntriesCount === 1 ? '' : 's'} with citations.</span>
                   </div>
                   <button
@@ -863,8 +866,8 @@ Add a remote MCP server and press Connect. CiteSlip asks you before it uses a to
 
                 <div className="settings-row">
                   <div className="settings-label">
-                    <strong>Export raw backup (JSON)</strong>
-                    <span>Full browser chat history backup stored under <code>citeslip:chat:*</code>.</span>
+                    <strong>Back up chats (JSON)</strong>
+                    <span>Every chat saved in this browser, in one file.</span>
                   </div>
                   <button
                     type="button"

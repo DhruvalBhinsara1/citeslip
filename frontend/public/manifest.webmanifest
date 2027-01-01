@@ -1,7 +1,7 @@
 {
-  "name": "CiteSlip — Private Document & Voice Assistant",
+  "name": "CiteSlip: Private Document & Voice Assistant",
   "short_name": "CiteSlip",
-  "description": "Ask PDFs, PowerPoint decks, Word docs, Apple Pages, Markdown, and CSVs privately in your browser with page and slide citations.",
+  "description": "Ask questions about PDFs, slides, Word docs, Apple Pages, Markdown and CSVs. Every answer cites the page or slide.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFF9F5",

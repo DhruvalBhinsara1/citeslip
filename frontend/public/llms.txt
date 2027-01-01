@@ -1,16 +1,17 @@
 # CiteSlip
 
-> CiteSlip is a free, private, browser-local document and voice Q&A assistant built by Dhruval Bhinsara at SARIV.
+> CiteSlip answers questions about your documents and cites the page. It is free, keeps files in the browser, and is built by Dhruval Bhinsara at SARIV.
 
-Users upload PDFs, PowerPoint decks (.pptx), Word documents (.docx), Apple Pages (.pages), OpenDocument files (.odt/.odp/.ods), Markdown, CSV/TSV, and code files. In the hosted web app, documents are parsed and indexed strictly inside the user's browser using IndexedDB; files are never uploaded to or stored on a server.
+Users upload PDFs, PowerPoint decks (.pptx), Word documents (.docx), Apple Pages (.pages), OpenDocument files (.odt/.odp/.ods), Markdown, CSV/TSV, and code files. In the hosted web app, files are read and stored in the user's browser (IndexedDB) and are never uploaded. Each question, and the excerpts that best match it, go to an AI service to write the answer.
 
 ## Key Features
-- Local-first document indexing in IndexedDB with zero server file storage
-- Grounded answers with clickable filename and page/slide citation pills
-- Side-by-side preview panel rendering PDFs, slides (with speaker notes), formatted Markdown/DOCX, tables, and a Raw source toggle
-- Text and voice interaction modes
-- Light and dark themes, Cmd+K / Ctrl+K command palette, customizable workspace settings
-- Transparent per-minute and burst rate-limit meters on shared free API capacity
+- Files are read and stored in the browser
+- Answers with clickable file, page and slide citations
+- Preview beside the chat for PDFs, slides (with speaker notes), Word, Markdown and tables
+- Text chat, and voice when run on your own computer
+- Light and dark themes, Cmd+K / Ctrl+K search, and layout settings
+- A shared number of free questions each day, or your own AI key
+- MCP servers, with a question before each tool is used
 
 ## Links
 - Live app: https://citeslip.ai-mcp-server.workers.dev/

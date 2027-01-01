@@ -264,7 +264,13 @@ export default function ChatWindow({
   useEffect(() => {
     const el = scrollRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => updateScrollState(false))
+    let width = el.clientWidth
+    const observer = new ResizeObserver(() => {
+      // Opening the document viewer rewraps the chat; stay at the newest answer if that's where we were.
+      if (el.clientWidth !== width && stickToBottom.current) el.scrollTop = el.scrollHeight
+      width = el.clientWidth
+      updateScrollState(false)
+    })
     observer.observe(el)
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
@@ -423,7 +429,7 @@ export default function ChatWindow({
   return (
     <div className="chat-pane">
       <div ref={scrollRef} className="chat-scroll" role="log" aria-label="Conversation" aria-live="polite" onScroll={handleScroll}>
-        <div className={`chat-column${scrollNav.scrollable ? ' has-scroll-nav' : ''}`}>
+        <div className={"chat-column"}>
           {messages.map(({ id, role, text, sources, voice }, index) => {
             const isLast = index === messages.length - 1
             return (
@@ -464,7 +470,7 @@ export default function ChatWindow({
         const showStepper = turnIndices.length > 1
         const showStart = scrollNav.midReply
         const showLatest = !scrollNav.atBottom
-        const showPill = showStepper || showStart || showLatest
+        const showPill = showLatest // at the newest answer it would only cover the sources
         const latestIsUnread = showLatest ? scrollNav.unread : scrollNav.latestUnread
         return (
           <nav

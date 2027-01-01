@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { MascotAvatar } from './PixelMascot'
+import { useFadeOut } from '../motion'
 
 export const TOUR_STORAGE_KEY = 'citeslip:tour-done'
 
@@ -32,9 +33,9 @@ const STEPS = [
     openSidebar: true,
     placement: 'right',
     icon: Upload,
-    kicker: 'Step 2 · Sources',
-    title: 'Upload, preview & delete files',
-    body: 'Click Upload or drag files anywhere onto the page. CiteSlip parses PDF, PPTX (with speaker notes), DOCX, Pages, ODF, Markdown, CSV, HTML, and code locally. Hover any file to preview or delete it.',
+    kicker: 'Step 2 · Files',
+    title: 'Add your files',
+    body: 'Click Add a file, or drag files anywhere onto the page. CiteSlip reads PDFs, slides and their speaker notes, Word docs, Pages, Markdown, CSV and code. Hover over a file to preview or delete it.',
     chips: ['PDF', 'PPTX', 'DOCX', 'Pages', 'MD', 'CSV', 'Code'],
   },
   {
@@ -44,8 +45,8 @@ const STEPS = [
     placement: 'top',
     icon: MessageSquareText,
     kicker: 'Step 3 · Ask',
-    title: 'Chat with cited answers',
-    body: 'Type a question and press Enter to search your indexed documents. Click any source pill below an answer to jump straight to that exact page or slide. Voice mode works automatically when running locally.',
+    title: 'Ask a question',
+    body: 'Type a question and press Enter. Click a source below the answer to open that page or slide. Voice works when you run CiteSlip on your own computer.',
   },
   {
     id: 'palette',
@@ -53,9 +54,9 @@ const STEPS = [
     openSidebar: true,
     placement: 'right',
     icon: Search,
-    kicker: 'Step 4 · Quick jump',
-    title: 'Everything at ⌘K / Ctrl+K',
-    body: 'Open the Command Palette to switch chats, preview a file, toggle light or dark mode, import MCP configs, or pick from 50 starter prompts.',
+    kicker: 'Step 4 · Search',
+    title: 'Search with ⌘K or Ctrl+K',
+    body: 'Switch chats, preview a file, change to dark mode, or pick one of 50 example questions.',
   },
   {
     id: 'settings',
@@ -63,19 +64,18 @@ const STEPS = [
     openSidebar: true,
     placement: 'right',
     icon: SlidersHorizontal,
-    kicker: 'Step 5 · Customize',
-    title: 'Adjust layout & settings',
-    body: 'Open Settings (⌘, / Ctrl+,) to change font size, font style, line spacing, chat width, sidebar width, and mascot visibility. You can also manage MCP server JSON configs and export chats as Markdown.',
+    kicker: 'Step 5 · Settings',
+    title: 'Change how it looks',
+    body: 'Settings (⌘, or Ctrl+,) has the font, spacing, chat width and mascot. You can also add MCP servers there and export your chats.',
   },
   {
     id: 'security',
     target: null,
     openSidebar: false,
     icon: ShieldCheck,
-    kicker: 'Step 6 · Private & grounded',
-    title: 'You’re ready to cite',
-    body: 'CiteSlip blocks prompt-injection and verbatim-dump attacks, strips hidden characters on upload, redacts common API keys/tokens automatically, and remembers all your preferences across reloads.',
-    chips: ['Local IndexedDB', 'Injection Guards', 'Secret Redaction'],
+    kicker: 'Step 6 · Safety',
+    title: 'You’re ready to ask',
+    body: 'CiteSlip removes hidden characters from your files, blocks prompts that try to break its rules, and hides common API keys in answers. Your chats and settings are saved in this browser.',
   },
 ]
 
@@ -130,6 +130,7 @@ function computePopoverStyle(rect, placement, vw, vh) {
 }
 
 export default function ProductTour({ open, onClose, onEnsureSidebar }) {
+  const { mounted, closing } = useFadeOut(open)
   const [stepIndex, setStepIndex] = useState(0)
   const [rect, setRect] = useState(null)
   const [viewport, setViewport] = useState(() => ({
@@ -221,7 +222,7 @@ export default function ProductTour({ open, onClose, onEnsureSidebar }) {
     return () => window.removeEventListener('keydown', handleKey)
   }, [open, isLast, finish])
 
-  if (!open) return null
+  if (!mounted) return null
   const Icon = step.icon
   const pad = 6
   const isCentered = !rect
@@ -259,12 +260,12 @@ export default function ProductTour({ open, onClose, onEnsureSidebar }) {
           <ArrowRight size={13} className="tour-flow-arrow" />
           <div className="tour-flow-node">
             <span className="tour-flow-badge"><FileText size={14} /></span>
-            <span>Index locally</span>
+            <span>Read</span>
           </div>
           <ArrowRight size={13} className="tour-flow-arrow" />
           <div className="tour-flow-node">
             <span className="tour-flow-badge is-accent"><ShieldCheck size={14} /></span>
-            <span>Cited reply</span>
+            <span>Cited answer</span>
           </div>
         </div>
       )}
@@ -309,7 +310,7 @@ export default function ProductTour({ open, onClose, onEnsureSidebar }) {
             className="tour-btn is-primary"
             onClick={() => (isLast ? finish() : setStepIndex((i) => i + 1))}
           >
-            <span>{isLast ? 'Start exploring' : isFirst ? 'Start tour' : 'Next'}</span>
+            <span>{isLast ? 'Start asking' : isFirst ? 'Start tour' : 'Next'}</span>
             {!isLast && <ArrowRight size={13} aria-hidden="true" />}
           </button>
         </div>
@@ -318,7 +319,7 @@ export default function ProductTour({ open, onClose, onEnsureSidebar }) {
   )
 
   return (
-    <div className="tour-layer" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div className={`tour-layer${closing ? ' fade-away' : ''}`} inert={closing} role="dialog" aria-modal="true" aria-labelledby="tour-title">
       {rect ? (
         <>
           <div

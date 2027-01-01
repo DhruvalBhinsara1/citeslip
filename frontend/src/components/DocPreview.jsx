@@ -125,6 +125,8 @@ export default function DocPreview({ doc, onClose }) {
   const [fileUrl, setFileUrl] = useState({ url: '', error: '' })
   const [pdfLoaded, setPdfLoaded] = useState(false)
   const [rawMode, setRawMode] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const startClose = () => setClosing(true) // onClose runs when the slide-out ends
   const bodyRef = useRef(null)
 
   const ext = fileExt(doc?.filename)
@@ -138,6 +140,7 @@ export default function DocPreview({ doc, onClose }) {
   useEffect(() => {
     setPdfLoaded(false)
     setRawMode(false)
+    setClosing(false)
   }, [iframeKey])
 
   useEffect(() => {
@@ -145,12 +148,12 @@ export default function DocPreview({ doc, onClose }) {
     function onKeyDown(event) {
       if (event.key === 'Escape') {
         if (document.querySelector('.settings-backdrop, .cmd-backdrop, dialog[open]')) return
-        onClose()
+        setClosing(true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [doc, onClose])
+  }, [doc])
 
   useEffect(() => {
     if (!doc) return undefined
@@ -205,8 +208,15 @@ export default function DocPreview({ doc, onClose }) {
 
   return (
     <>
-      <div className="preview-backdrop" aria-hidden="true" onClick={onClose} />
-      <aside className="doc-preview" aria-label={`Previewing ${doc.filename}`}>
+      <div className={`preview-backdrop${closing ? ' is-closing' : ''}`} aria-hidden="true" onClick={startClose} />
+      <aside
+        className={`doc-preview${closing ? ' is-closing' : ''}`}
+        aria-label={`Previewing ${doc.filename}`}
+        inert={closing}
+        onAnimationEnd={(event) => {
+          if (closing && event.target === event.currentTarget) onClose()
+        }}
+      >
         <header className="doc-preview-head">
           <div className="doc-preview-title">
             <FileText size={16} aria-hidden="true" />
@@ -244,7 +254,7 @@ export default function DocPreview({ doc, onClose }) {
               className="doc-preview-btn"
               aria-label="Close document preview"
               title="Close preview"
-              onClick={onClose}
+              onClick={startClose}
             >
               <X size={16} />
             </button>

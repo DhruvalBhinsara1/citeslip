@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { questionGroups } from '../questions'
+import { useFadeOut } from '../motion'
 
 export default function CommandPalette({
   open,
@@ -35,6 +36,7 @@ export default function CommandPalette({
   onSelectChat,
   onAskPrompt,
 }) {
+  const { mounted, closing } = useFadeOut(open)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef(null)
@@ -67,12 +69,12 @@ export default function CommandPalette({
     // Actions
     const actions = [
       { id: 'act-new', group: 'Actions', label: 'New chat', hint: 'Start fresh', icon: Plus, run: onNewChat, disabled: resetting },
-      { id: 'act-upload', group: 'Actions', label: 'Upload PDF', hint: 'Index local file', icon: Upload, run: onUploadPdf, disabled: resetting },
+      { id: 'act-upload', group: 'Actions', label: 'Add a file', hint: 'From your device', icon: Upload, run: onUploadPdf, disabled: resetting },
       { id: 'act-theme', group: 'Actions', label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, icon: theme === 'dark' ? Sun : Moon, run: onToggleTheme },
-      { id: 'act-settings', group: 'Actions', label: 'Settings', hint: 'Customize workspace · ⌘,', icon: Settings, run: () => onOpenSettings?.('workspace') },
+      { id: 'act-settings', group: 'Actions', label: 'Settings', hint: 'Layout, AI key and chats · ⌘,', icon: Settings, run: () => onOpenSettings?.('workspace') },
       { id: 'act-mcp', group: 'Actions', label: 'Connect MCP servers', hint: 'Tools for your answers', icon: Plug, run: () => onOpenSettings?.('mcp') },
       { id: 'act-key', group: 'Actions', label: 'Use your own AI key', hint: 'Groq, OpenAI, Gemini and more', icon: KeyRound, run: () => onOpenSettings?.('ai') },
-      { id: 'act-tour', group: 'Actions', label: 'Take interactive tour', hint: '6-step walkthrough', icon: Compass, run: () => onStartTour?.() },
+      { id: 'act-tour', group: 'Actions', label: 'Take the tour', hint: 'Six steps', icon: Compass, run: () => onStartTour?.() },
       { id: 'act-about', group: 'Actions', label: 'About CiteSlip', hint: 'App guide', icon: Info, run: onOpenAbout },
     ].filter((item) => match(item.label) || match(item.hint || ''))
     results.push(...actions)
@@ -82,7 +84,7 @@ export default function CommandPalette({
       if (match(doc.filename)) {
         results.push({
           id: `doc-${doc.filename}`,
-          group: 'Sources',
+          group: 'Files',
           label: doc.filename,
           hint: doc.status === 'indexed' ? `${doc.pages}p` : doc.status,
           icon: FileText,
@@ -142,7 +144,7 @@ export default function CommandPalette({
     activeEl?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex])
 
-  if (!open) return null
+  if (!mounted) return null
 
   function runItem(item, event) {
     if (!item || item.disabled) return
@@ -181,7 +183,8 @@ export default function CommandPalette({
 
   return (
     <div
-      className="cmd-backdrop"
+      className={`cmd-backdrop${closing ? ' fade-away' : ''}`}
+      inert={closing}
       role="dialog"
       aria-modal="true"
       aria-label="Search chats, sources, and prompts"
@@ -201,7 +204,7 @@ export default function CommandPalette({
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search chats, PDFs, or ask a prompt…"
+            placeholder="Search chats, files and questions"
             aria-label="Search commands"
           />
           <kbd>Esc</kbd>
@@ -237,7 +240,7 @@ export default function CommandPalette({
           ))}
         </div>
         <footer className="cmd-foot" aria-hidden="true">
-          <span><kbd>↑↓</kbd> navigate</span>
+          <span><kbd>↑↓</kbd> move</span>
           <span><kbd>↵</kbd> select</span>
           <span><kbd>Esc</kbd> close</span>
         </footer>

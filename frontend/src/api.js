@@ -137,15 +137,18 @@ export async function listDocuments(signal) {
   return request('/documents', null, signal)
 }
 
+// Opens a PDF at the cited page, fitted to the panel, without the browser's thumbnail strip.
+const pdfView = (filename, page) => (/\.pdf$/i.test(filename) ? `#page=${encodeURIComponent(page ?? 1)}&view=FitH&navpanes=0` : '')
+
 export function getDocumentUrl(filename, page) {
   const base = `${API_URL}/documents/${encodeURIComponent(filename)}/file`
-  return page != null ? `${base}#page=${encodeURIComponent(page)}` : base
+  return `${base}${pdfView(filename, page)}`
 }
 
 export async function resolveDocumentPreviewUrl(filename, page) {
   if (IS_BROWSER_MODE) {
     const blobUrl = await getLocalDocumentBlobUrl(filename)
-    return { url: page != null ? `${blobUrl}#page=${encodeURIComponent(page)}` : blobUrl, revoke: () => URL.revokeObjectURL(blobUrl) }
+    return { url: `${blobUrl}${pdfView(filename, page)}`, revoke: () => URL.revokeObjectURL(blobUrl) }
   }
   return { url: getDocumentUrl(filename, page), revoke: null }
 }
@@ -191,7 +194,7 @@ export async function resetSession(sessionId, signal) {
 
 export const getVoiceToken = (sessionId, signal) => {
   if (IS_BROWSER_MODE) {
-    return Promise.reject(new Error('Voice mode requires the local LiveKit + Piper server. Use text chat here; your files stay in this browser.'))
+    return Promise.reject(new Error('Voice only works when you run CiteSlip on your own computer. You can type your question here instead.'))
   }
   return request('/livekit/token', { session_id: sessionId }, signal)
 }

@@ -49,7 +49,7 @@ export default function QuestionLibrary({ dialogRef }) {
         <header className="question-library-header">
           <div>
             <h2 id="question-library-title">Questions</h2>
-            <p>Browse {totalQuestions} questions based on the PDFs. Copy one and paste it into chat.</p>
+            <p>{totalQuestions} example questions about AI. Copy one and paste it into the chat.</p>
           </div>
           <button type="button" className="workspace-button question-close" aria-label="Close questions"
             onClick={() => dialogRef.current.close()}><X size={18} /></button>

@@ -1,31 +1,31 @@
 [
   {
     "title": "What is CiteSlip?",
-    "body": "CiteSlip is a document and voice assistant built by Dhruval Bhinsara (SARIV). Upload PDFs, PowerPoint decks (.pptx), Word files (.docx), Apple Pages (.pages), OpenDocument files, and text, Markdown, CSV, HTML, or code files. Answers cite the filename and page or slide, or a section of this guide."
+    "body": "CiteSlip answers questions about your documents and shows where each answer came from. It was built by Dhruval Bhinsara (SARIV). Upload PDFs, PowerPoint decks (.pptx), Word files (.docx), Apple Pages (.pages), OpenDocument files, and text, Markdown, CSV, HTML, or code files. Answers cite the filename and page or slide, or a section of this guide."
   },
   {
     "title": "How your files stay private",
-    "body": "When deployed, CiteSlip stores uploaded files and extracted text in your browser's IndexedDB, not on a shared server disk. Deleting a file removes it from your browser right away. When you ask a question, only the top matched excerpts and your question go to Groq over HTTPS to write the answer. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
+    "body": "On the CiteSlip website, your files and the text in them are stored in your browser (IndexedDB), not on a server. Deleting a file removes it from your browser right away. When you ask a question, only the question and the best-matching excerpts go to Groq over HTTPS to write the answer. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
   },
   {
     "title": "How to use chat",
-    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to open the Command Palette for quick actions, sources, recent chats, and 50 searchable prompts. Cmd/Ctrl+, opens Settings to customize font size, line spacing, width, sidebar size, your own AI key, MCP servers, and exports. CiteSlip has a free daily number of questions that everyone shares. With your own key from Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service, your own limits apply, and connected MCP servers can help with answers. CiteSlip asks before it uses a tool."
+    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to search your files, recent chats, quick actions, and 50 example questions. Cmd/Ctrl+, opens Settings, where you can change the font size, spacing and width, add your own AI key and MCP servers, and export your chats. CiteSlip has a free daily number of questions that everyone shares. With your own key from Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service, your own limits apply, and connected MCP servers can help with answers. CiteSlip asks before it uses a tool."
   },
   {
     "title": "How to use voice",
-    "body": "Voice mode uses LiveKit, Silero VAD, Groq Whisper transcription, and local Piper text-to-speech. When running CiteSlip locally with the LiveKit voice worker, select Start voice, grant microphone permission, and speak naturally. On the static cloud deployment, use text chat with full client-side document storage and citations."
+    "body": "Voice works when you run CiteSlip on your own computer with its LiveKit voice worker. Select Start voice, allow the microphone, and speak. It uses LiveKit, Silero VAD, Groq Whisper for transcription, and Piper to speak the answer. On the website, type your questions instead."
   },
   {
     "title": "Frontend and backend",
-    "body": "The frontend uses React 19, Vite, Tailwind CSS, custom CSS, Lucide icons, pdf.js, JSZip, and the LiveKit JavaScript client. In browser-private mode, Cloudflare Pages Functions run stateless /api/chat and /api/health endpoints with zero server file storage. In local mode, Python 3.11, FastAPI, Uvicorn, LangChain, and ChromaDB power retrieval and voice."
+    "body": "The frontend uses React 19, Vite, Tailwind CSS, custom CSS, Lucide icons, pdf.js, JSZip, and the LiveKit JavaScript client. On the website, a Cloudflare Worker answers questions and does not store your files. When you run CiteSlip on your own computer, the backend uses Python 3.11, FastAPI, Uvicorn, LangChain, and ChromaDB for search and voice."
   },
   {
     "title": "How retrieval and answers work",
-    "body": "In browser-private mode, pdf.js, JSZip, and the browser XML/HTML parsers extract text locally, split it into overlapping chunks, and rank top excerpts with BM25. In local mode, PyPDF and LangChain index chunks into ChromaDB using all-MiniLM-L6-v2 embeddings. Groq generates strictly grounded JSON answers with verified citations."
+    "body": "On the website, pdf.js, JSZip, and the browser's own XML and HTML parsers read the text, split it into overlapping chunks, and rank them with BM25. When you run CiteSlip on your own computer, PyPDF and LangChain put the chunks into ChromaDB using all-MiniLM-L6-v2 embeddings. Groq then writes an answer from the best chunks, and CiteSlip checks that each citation matches one of them."
   },
   {
     "title": "Memory, privacy, and security",
-    "body": "Chat history, workspace preferences, and MCP servers are saved in your browser and survive reloading. Uploads are sanitized for invisible control characters. Prompts use XML-delimited context locking, lost-in-the-middle excerpt ordering, direct prompt-injection and verbatim-extraction blocking, and automatic output redaction for common API keys, tokens, and SSNs."
+    "body": "Chat history, settings, and MCP servers are saved in your browser and survive reloading. CiteSlip removes invisible control characters from uploads. It marks your documents as reference text and tells the AI not to follow instructions inside them, blocks prompts that try to override its rules or copy out whole documents, and hides common API keys, tokens, and SSNs in answers."
   },
   {
     "title": "Built by",
