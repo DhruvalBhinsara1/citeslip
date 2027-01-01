@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BookOpen, Clock, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react'
 import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
-import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, uploadDocument } from './api'
+import { ask, deleteDocument, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, transcribe, uploadDocument } from './api'
+import { recordQuestion, speak, unlockSpeech } from './voice'
 import ToolApproval from './components/ToolApproval'
 import { createMcpClient } from './mcp'
 import { loadOwnKey, OWN_KEY_STORAGE, saveOwnKey } from './ownKey'
@@ -68,15 +69,15 @@ function releaseVoice(run) {
   for (const track of run.audioTracks) {
     track.detach().forEach((element) => element.remove())
   }
-  void run.room.disconnect().catch(() => {})
+  void run.room?.disconnect().catch(() => {})
 }
 
 function voiceError(error) {
   if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error?.name)) {
-    return 'Microphone permission was denied. Allow access in the browser and try again.'
+    return 'CiteSlip can’t use your microphone. Allow it for this site in your browser, then try again.'
   }
   if (['NotFoundError', 'NotReadableError', 'DevicesNotFoundError'].includes(error?.name)) {
-    return 'No usable microphone was found. Check your input device and try again.'
+    return 'No microphone was found. Connect one and try again.'
   }
   return error?.message || 'Could not connect to voice. Check that LiveKit is running.'
 }
@@ -539,7 +540,8 @@ export default function App() {
     setPending((previous) => previous.filter((pendingId) => pendingId !== id))
   }
 
-  function send(question) {
+  function send(question, { voice: spoken = false, onDone } = {}) {
+    if (!spoken && IS_BROWSER_MODE && live.current) stopVoice()
     const id = session.current
     if (textRequests.current.has(id) || resetRequest.current || cooldownSeconds > 0) return false
     const controller = new AbortController()
@@ -548,7 +550,7 @@ export default function App() {
     setPending((previous) => [...previous, id])
     const own = ownKey?.active ? ownKey : null
     if (!own) setQuota(recordChatAttempt())
-    addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question })
+    addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question, voice: spoken })
 
     const answering = own
       ? readyServers().then((servers) => ask(question, id, controller.signal, { own, servers, approve: approveTool, onStage: setToolStage }))
@@ -558,6 +560,7 @@ export default function App() {
         setQuota(getQuotaSnapshot())
         if (textRequests.current.get(id) === controller) {
           addMessage(id, { id: crypto.randomUUID(), role: 'assistant', text: answer, sources })
+          onDone?.(answer)
         }
       })
       .catch((failure) => {
@@ -569,6 +572,7 @@ export default function App() {
       .finally(() => {
         setToolStage('')
         finishText(id, controller)
+        onDone?.('') // does nothing after an answer
         // The server counts a question just after answering it.
         if (!own) setTimeout(() => void refreshShared(), 1500)
       })
@@ -631,12 +635,48 @@ export default function App() {
     }
   }
 
+  // Stop and Done appear where Start voice was, so the second half of a double click must not press them.
+  const voiceJustStarted = () => Date.now() - (live.current?.startedAt ?? 0) < 700
+
+  // On the website: one tap, one question. Groq's Whisper writes it down and the device reads the answer.
+  async function askByVoice() {
+    const run = { controller: new AbortController(), audioTracks: new Set(), controls: {}, startedAt: Date.now() }
+    const { signal } = run.controller
+    const current = () => live.current === run
+    live.current = run
+    setVoiceIssue('')
+    setError('')
+    setVoice({ state: 'Connecting', active: true })
+    try {
+      unlockSpeech()
+      const audio = await recordQuestion({
+        signal, controls: run.controls, onListening: () => { if (current()) setVoice({ state: 'Listening', active: true }) },
+      })
+      if (!current()) return
+      setVoice({ state: 'Writing it down', active: true })
+      const question = audio && await transcribe(audio, signal)
+      if (!current()) return
+      if (!question) return stopVoice('I didn’t hear a question. Check your microphone and try again.')
+      setVoice({ state: 'Thinking', active: true })
+      const answer = await new Promise((resolve) => { if (!send(question, { voice: true, onDone: resolve })) resolve('') })
+      if (!current()) return
+      if (answer) {
+        setVoice({ state: 'Speaking', active: true })
+        await speak(answer, signal)
+      }
+      if (current()) stopVoice()
+    } catch (failure) {
+      if (current()) stopVoice(voiceError(failure))
+    }
+  }
+
   async function startVoice() {
     if (live.current || resetRequest.current) return
     if (!navigator.mediaDevices?.getUserMedia) {
-      stopVoice('Microphone access requires a supported browser on localhost.')
+      stopVoice('This browser can’t record your voice. Type your question, or try another browser.')
       return
     }
+    if (IS_BROWSER_MODE) return askByVoice()
     const room = new Room()
     const run = { room, controller: new AbortController(), audioTracks: new Set(), chatId: session.current }
     live.current = run
@@ -924,9 +964,11 @@ export default function App() {
             enterToSend={settings.enterToSend}
             showMascot={settings.showMascot}
             showShortcuts={settings.showShortcuts}
-            voice={!IS_BROWSER_MODE && ( /* voice needs the local worker */
+            voice={(
               <VoiceControl state={voice.state} active={voice.active} start={startVoice}
-                stop={() => stopVoice()} blocked={resetting} audioBlocked={audioBlocked}
+                stop={() => { if (!voiceJustStarted()) stopVoice() }}
+                finish={IS_BROWSER_MODE ? () => { if (!voiceJustStarted()) live.current?.controls.finish?.() } : undefined}
+                blocked={resetting || (IS_BROWSER_MODE && (busy || cooldownSeconds > 0))} audioBlocked={audioBlocked}
                 hideIdleStatus
                 enableAudio={() => live.current?.room.startAudio().catch(() => setAudioBlocked(true))} />
             )}

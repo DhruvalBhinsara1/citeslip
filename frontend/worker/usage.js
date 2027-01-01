@@ -66,6 +66,18 @@ export async function recordUsage(db, { status, headers, usage, model }, now = D
   await db.batch(statements)
 }
 
+// Whisper has its own daily limit. Only what Groq says is left is kept.
+export async function recordVoice(db, headers, now = Date.now()) {
+  const limit = count(headers?.get('x-ratelimit-limit-requests'))
+  const left = count(headers?.get('x-ratelimit-remaining-requests'))
+  if (!db || !limit || left === null) return
+  await db.batch([db.prepare(
+    `INSERT INTO voice_limits (id, at, requests_limit, requests_left) VALUES (1, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET at = excluded.at, requests_limit = excluded.requests_limit, requests_left = excluded.requests_left
+     WHERE excluded.at >= voice_limits.at`,
+  ).bind(Math.floor(now / 1000), limit, left)])
+}
+
 const SUMS = `COALESCE(SUM(questions), 0) AS questions, COALESCE(SUM(tokens_in), 0) AS tokensIn,
     COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(tokens_counted), 0) AS tokens,
     COALESCE(SUM(refused), 0) AS refused, COALESCE(SUM(failed), 0) AS failed`
@@ -102,17 +114,19 @@ export async function readUsage(db, tokensPerDay, now = Date.now()) {
   const at = Math.floor(now / 1000)
   const today = Math.floor((at + IST) / DAY)
   const thisHour = Math.floor((at + IST) / HOUR)
-  const [last24, limitRow, perDay, perHour, first] = (await db.batch([
+  const [last24, limitRow, perDay, perHour, first, voiceRow] = (await db.batch([
     ...leftQueries(db, at),
     db.prepare(`SELECT (slot + ${IST}) / ${DAY} AS day, ${SUMS} FROM usage_slots WHERE slot >= ? GROUP BY day`)
       .bind((today - DAYS_SHOWN + 1) * DAY - IST),
     db.prepare(`SELECT (slot + ${IST}) / ${HOUR} AS hour, SUM(questions) AS questions FROM usage_slots WHERE slot >= ? GROUP BY hour`)
       .bind((thisHour - HOURS_SHOWN + 1) * HOUR - IST),
     db.prepare('SELECT MIN(slot) AS slot FROM usage_slots'),
+    db.prepare('SELECT * FROM voice_limits WHERE id = 1'),
   ])).map((r) => r.results)
 
   const day = last24[0]
   const limits = limitRow[0] || null
+  const voice = voiceRow[0]
   const byDay = new Map(perDay.map((d) => [d.day, d]))
   const byHour = new Map(perHour.map((h) => [h.hour, h.questions]))
   return {
@@ -122,6 +136,7 @@ export async function readUsage(db, tokensPerDay, now = Date.now()) {
     tokensPerDay,
     ...workOutLeft(day, limits, tokensPerDay, at),
     since: first[0]?.slot ?? null,
+    voice: voice ? { limit: voice.requests_limit, left: Math.min(voice.requests_limit, voice.requests_left + Math.floor((at - voice.at) / (DAY / voice.requests_limit))) } : null,
     hours: Array.from({ length: HOURS_SHOWN }, (_, i) => {
       const hour = thisHour - HOURS_SHOWN + 1 + i
       return { hour, questions: byHour.get(hour) || 0 }

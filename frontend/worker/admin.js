@@ -113,7 +113,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:26px}header h1{fon
 .squares{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;max-width:330px;margin-left:auto;width:100%}
 .squares i{aspect-ratio:1;border-radius:3px;background:var(--empty)}.squares i.on{background:var(--sun)}
 .key{display:flex;gap:18px;justify-content:flex-end;color:var(--soft);font-size:14px;margin-top:12px}.key span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:7px;background:var(--empty)}.key .on:before{background:var(--sun)}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);margin:34px 0 38px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);margin:34px 0 38px}
 .facts>div{padding:2px 24px}.facts>div+div{border-left:2px solid var(--line)}.facts>div:first-child{padding-left:0}
 .facts dt{font-weight:600}.facts dd b{display:block;color:var(--ink);font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin-top:4px}.facts dd{color:var(--soft);font-size:14px}
 .meter{height:8px;border-radius:4px;background:var(--empty);overflow:hidden;margin:8px 0 7px}.meter i{display:block;height:100%;background:var(--bar)}
@@ -219,6 +219,7 @@ export function renderUsage(u) {
 <dl class="facts">
 <div><dt>Tokens, last 24 hours</dt><dd><b>${num(u.tokensLeft)} left</b><div class="meter" role="meter" aria-label="Tokens used" aria-valuemin="0" aria-valuemax="${u.tokensPerDay}" aria-valuenow="${Math.min(u.day.tokens, u.tokensPerDay)}"><i style="width:${tokensShare.toFixed(1)}%"></i></div>${num(u.day.tokens)} used of ${num(u.tokensPerDay)}</dd></div>
 <div><dt>Questions a minute</dt><dd><b>${perMinute === null ? 'Not known yet' : num(perMinute)}</b>${u.perQuestion ? `The most Groq allows, for all visitors together. Each uses about ${num(u.perQuestion)} tokens.` : 'The most Groq allows, for all visitors together.'}</dd></div>
+<div><dt>Voice questions</dt><dd><b>${u.voice ? `${num(u.voice.left)} left` : 'None yet'}</b>${u.voice ? `Of ${num(u.voice.limit)} a day. ` : ''}Turning speech into text has its own limit on Groq.</dd></div>
 <div><dt>Problems, last 24 hours</dt><dd><b>${problems ? num(problems) : 'None'}</b>${problems ? `${num(u.day.refused)} turned away by Groq’s limit, ${plural(u.day.failed, 'other error')}.` : 'Every question to Groq got an answer.'}</dd></div>
 </dl>
 <div class="charts">

@@ -45,6 +45,11 @@
       "name": "MCP_LIMITER",
       "namespace_id": "41006",
       "simple": { "limit": 40, "period": 60 }
+    },
+    {
+      "name": "VOICE_LIMITER",
+      "namespace_id": "41007",
+      "simple": { "limit": 6, "period": 60 }
     }
   ]
 }

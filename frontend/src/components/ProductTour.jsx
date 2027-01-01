@@ -46,7 +46,7 @@ const STEPS = [
     icon: MessageSquareText,
     kicker: 'Step 3 · Ask',
     title: 'Ask a question',
-    body: 'Type a question and press Enter. Click a source below the answer to open that page or slide. Voice works when you run CiteSlip on your own computer.',
+    body: 'Type a question and press Enter. Click a source below the answer to open that page or slide. Or select Start voice, ask out loud, and hear the answer.',
   },
   {
     id: 'palette',

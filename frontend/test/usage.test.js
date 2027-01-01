@@ -9,7 +9,7 @@ import { readUsage, recordUsage, seconds } from '../worker/usage.js'
 // The part of Cloudflare D1 the Worker uses, on a real SQLite database.
 function openDb() {
   const sql = new DatabaseSync(':memory:')
-  sql.exec(readFileSync(new URL('../migrations/0001_usage.sql', import.meta.url), 'utf8'))
+  for (const file of ['0001_usage.sql', '0002_voice.sql']) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
   const prepare = (text, args = []) => ({
     bind: (...next) => prepare(text, next),
     run: () => ({ results: sql.prepare(text).all(...args) }),

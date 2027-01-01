@@ -5,7 +5,7 @@
   },
   {
     "title": "How your files stay private",
-    "body": "On the CiteSlip website, your files and the text in them are stored in your browser (IndexedDB), not on a server. Deleting a file removes it from your browser right away. When you ask a question, only the question and the best-matching excerpts go to Groq over HTTPS to write the answer. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
+    "body": "On the CiteSlip website, your files and the text in them are stored in your browser (IndexedDB), not on a server. Deleting a file removes it from your browser right away. When you ask a question, only the question and the best-matching excerpts go to Groq over HTTPS to write the answer. If you ask by voice, the recording goes to Groq to be turned into text, and CiteSlip does not store it. If you add your own AI key in Settings, they go straight from your browser to the service you chose instead, and the key is never sent to CiteSlip."
   },
   {
     "title": "How to use chat",
@@ -13,11 +13,11 @@
   },
   {
     "title": "How to use voice",
-    "body": "Voice works when you run CiteSlip on your own computer with its LiveKit voice worker. Select Start voice, allow the microphone, and speak. It uses LiveKit, Silero VAD, Groq Whisper for transcription, and Piper to speak the answer. On the website, type your questions instead."
+    "body": "Select Start voice, allow the microphone, and ask one question. CiteSlip stops listening when you pause, writes the question down, answers it with its sources, and reads the answer aloud. Select Stop to end it early. Groq Whisper turns the recording into text, and your device's own voice reads the answer. CiteSlip does not store the recording. Everyone shares a free daily number of voice questions, separate from typed ones. When you run CiteSlip on your own computer, voice is a live conversation with LiveKit, Silero VAD, Groq Whisper, and Piper."
   },
   {
     "title": "Frontend and backend",
-    "body": "The frontend uses React 19, Vite, Tailwind CSS, custom CSS, Lucide icons, pdf.js, JSZip, and the LiveKit JavaScript client. On the website, a Cloudflare Worker answers questions and does not store your files. When you run CiteSlip on your own computer, the backend uses Python 3.11, FastAPI, Uvicorn, LangChain, and ChromaDB for search and voice."
+    "body": "The frontend uses React 19, Vite, Tailwind CSS, custom CSS, Lucide icons, pdf.js, JSZip, and the LiveKit JavaScript client. On the website, a Cloudflare Worker answers questions and does not store your files. When you run CiteSlip on your own computer, the backend uses Python 3.11, FastAPI, Uvicorn, LangChain, and ChromaDB for search, with LiveKit for voice."
   },
   {
     "title": "How retrieval and answers work",

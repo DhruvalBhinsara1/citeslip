@@ -76,7 +76,7 @@ const ChatMessage = memo(function ChatMessage({
       >
         <div className="message-content">
           {voice && (
-            <div className="voice-label"><Mic size={12} aria-hidden="true" /> Voice transcript</div>
+            <div className="voice-label"><Mic size={12} aria-hidden="true" /> Asked by voice</div>
           )}
           <p className="answer-text">{text}</p>
         </div>

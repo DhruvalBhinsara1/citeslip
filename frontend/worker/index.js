@@ -2,7 +2,8 @@ import { onRequestPost as chatPost } from '../functions/api/chat.js'
 import { onRequestGet as healthGet } from '../functions/api/health.js'
 import { adminRoute } from './admin.js'
 import { relayMcp } from './mcpRelay.js'
-import { readLeft, recordUsage } from './usage.js'
+import { transcribe } from './transcribe.js'
+import { readLeft, recordUsage, recordVoice } from './usage.js'
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -185,6 +186,19 @@ export default {
             'X-RateLimit-Reset': String(minute.resetIn),
           } : {}),
         })
+      }
+
+      if (url.pathname === '/api/transcribe' && request.method === 'POST') {
+        if (!request.headers.get('Origin') || isForeignOrigin(request, url)) {
+          return new Response(JSON.stringify({ detail: 'Cross-origin requests are not allowed.' }), { status: 403, headers: API_JSON_HEADERS })
+        }
+        const check = await enforceLimit(env.VOICE_LIMITER, `voice:${ip}`, 6, 60)
+        if (!check.success) {
+          return rateLimited('That’s a lot of voice questions. Wait a minute, or type this one.', check.retryAfter, 'voice')
+        }
+        return transcribe(request, env, (headers) => ctx.waitUntil(
+          recordVoice(env.USAGE_DB, headers).catch((error) => console.error('voice limit not recorded', error)),
+        ))
       }
 
       if (url.pathname === '/api/mcp' && request.method === 'POST') {

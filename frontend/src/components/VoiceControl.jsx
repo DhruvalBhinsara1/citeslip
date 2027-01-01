@@ -1,13 +1,17 @@
-import { Mic, Square, Volume2 } from 'lucide-react'
+import { Check, Mic, Square, Volume2 } from 'lucide-react'
 
-export default function VoiceControl({ state, active, blocked, start, stop, enableAudio, audioBlocked, hideIdleStatus = false }) {
+export default function VoiceControl({ state, active, blocked, start, stop, finish, enableAudio, audioBlocked, hideIdleStatus = false }) {
   const speaking = state === 'Speaking'
   const showState = !hideIdleStatus || active || state !== 'Disconnected'
   return (
     <div className="voice-controls">
-      {active ? (
+      {active && finish && state === 'Listening' ? (
+        <button type="button" className="voice-button" onClick={finish}>
+          <Check size={15} /> Done
+        </button>
+      ) : active ? (
         <button type="button" className="voice-button voice-end" onClick={stop}>
-          <Square size={13} /> End voice
+          <Square size={13} /> {finish ? 'Stop' : 'End voice'}
         </button>
       ) : (
         <button type="button" className="voice-button" onClick={start} disabled={blocked}>

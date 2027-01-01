@@ -801,9 +801,8 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   color: var(--ink);
 }
 .voice-label {
-  @apply mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
-  background: var(--sun);
-  color: #111111;
+  @apply mb-0.5 flex items-center gap-1 text-[12px];
+  color: var(--secondary);
 }
 
 .assistant-avatar {
@@ -1993,17 +1992,12 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   color: #FFFFFF;
 }
 .voice-state {
-  @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold;
-  font-family: var(--font-mono);
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium;
   color: var(--secondary);
-  background: var(--elevated);
-  border: 1.5px solid var(--line);
 }
 .voice-dot { @apply size-2 rounded-full; background: var(--muted); }
 .voice-state.active {
-  color: var(--ok);
-  background: var(--ok-bg);
-  border-color: var(--ok);
+  color: var(--ink);
 }
 .voice-state.active .voice-dot { background: var(--ok); }
 .voice-activity { @apply flex h-3.5 items-end gap-[2px]; color: var(--ink); }
@@ -3981,6 +3975,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   .rail-fold { transition: grid-template-rows 240ms cubic-bezier(0.4, 0, 0.2, 1); }
   .rail-fold > * { transition: visibility 240ms, padding 240ms var(--ease); }
 }
+
+/* While asking by voice on a phone, the controls need the counter's room */
+@media (max-width: 480px) { .composer-actions:has(.voice-state.active) .quota-wrap { display: none; } }
 
 /* Phone header: the menu, the chat's title and a Clear icon have to fit */
 @media (max-width: 640px) {

@@ -83,6 +83,17 @@ async function request(path, body, signal, options) {
   return parseResponse(response, options)
 }
 
+export async function transcribe(audio, signal) {
+  let response
+  try {
+    response = await fetch(API_URL + '/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.type }, body: audio, signal })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Could not reach CiteSlip. Check your connection and try again.')
+  }
+  return (await parseResponse(response)).text || ''
+}
+
 export async function uploadDocument(file, signal) {
   if (IS_BROWSER_MODE) {
     return uploadLocalDocument(file)
@@ -193,9 +204,6 @@ export async function resetSession(sessionId, signal) {
 }
 
 export const getVoiceToken = (sessionId, signal) => {
-  if (IS_BROWSER_MODE) {
-    return Promise.reject(new Error('Voice only works when you run CiteSlip on your own computer. You can type your question here instead.'))
-  }
   return request('/livekit/token', { session_id: sessionId }, signal)
 }
 

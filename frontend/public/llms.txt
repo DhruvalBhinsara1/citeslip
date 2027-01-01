@@ -2,13 +2,13 @@
 
 > CiteSlip answers questions about your documents and cites the page. It is free, keeps files in the browser, and is built by Dhruval Bhinsara at SARIV.
 
-Users upload PDFs, PowerPoint decks (.pptx), Word documents (.docx), Apple Pages (.pages), OpenDocument files (.odt/.odp/.ods), Markdown, CSV/TSV, and code files. In the hosted web app, files are read and stored in the user's browser (IndexedDB) and are never uploaded. Each question, and the excerpts that best match it, go to an AI service to write the answer.
+Users upload PDFs, PowerPoint decks (.pptx), Word documents (.docx), Apple Pages (.pages), OpenDocument files (.odt/.odp/.ods), Markdown, CSV/TSV, and code files. In the hosted web app, files are read and stored in the user's browser (IndexedDB) and are never uploaded. Each question, and the excerpts that best match it, go to an AI service to write the answer. Voice recordings go to the same service to be turned into text and are not stored by CiteSlip.
 
 ## Key Features
 - Files are read and stored in the browser
 - Answers with clickable file, page and slide citations
 - Preview beside the chat for PDFs, slides (with speaker notes), Word, Markdown and tables
-- Text chat, and voice when run on your own computer
+- Typed or spoken questions, with answers read aloud
 - Light and dark themes, Cmd+K / Ctrl+K search, and layout settings
 - A shared number of free questions each day, or your own AI key
 - MCP servers, with a question before each tool is used
