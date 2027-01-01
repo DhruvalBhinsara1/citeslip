@@ -53,18 +53,45 @@ function checkFallbackWindow(key, limit, periodSeconds) {
 async function enforceLimit(limiter, key, fallbackLimit, periodSeconds) {
   if (limiter && typeof limiter.limit === 'function') {
     const { success } = await limiter.limit({ key })
-    return { success, retryAfter: periodSeconds }
+    return { success, retryAfter: periodSeconds, remaining: null, resetIn: periodSeconds }
   }
-  return checkFallbackWindow(key, fallbackLimit, periodSeconds)
+  const now = Date.now()
+  const res = checkFallbackWindow(key, fallbackLimit, periodSeconds)
+  const hits = fallbackBuckets.get(key) || []
+  const remaining = Math.max(0, fallbackLimit - hits.length)
+  const resetIn = hits.length
+    ? Math.max(1, Math.ceil((hits[0] + periodSeconds * 1000 - now) / 1000))
+    : periodSeconds
+  return { ...res, remaining, resetIn }
 }
 
-function rateLimited(detail, retryAfter, scope) {
+const CHAT_POLICY_HEADERS = {
+  'X-RateLimit-Limit': '15',
+  'X-RateLimit-Window': '60',
+  'X-RateLimit-Burst-Limit': '5',
+  'X-RateLimit-Burst-Window': '10',
+}
+
+function withHeaders(response, extraHeaders) {
+  const headers = new Headers(response.headers)
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    if (v !== null && v !== undefined && v !== '') headers.set(k, String(v))
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
+function rateLimited(detail, retryAfter, scope, extra = {}) {
   return new Response(JSON.stringify({ detail }), {
     status: 429,
     headers: {
       ...API_JSON_HEADERS,
       'Retry-After': String(Math.max(1, Math.ceil(retryAfter))),
       'X-RateLimit-Scope': scope,
+      ...extra,
     },
   })
 }
@@ -120,6 +147,7 @@ export default {
             `You're sending questions a bit fast. Try again in ${burst.retryAfter} seconds.`,
             burst.retryAfter,
             'burst',
+            CHAT_POLICY_HEADERS,
           )
         }
 
@@ -129,6 +157,7 @@ export default {
             `Rate limit reached (15 questions/minute). Try again in ${minute.retryAfter} seconds.`,
             minute.retryAfter,
             'minute',
+            { ...CHAT_POLICY_HEADERS, 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': String(minute.retryAfter) },
           )
         }
 
@@ -140,11 +169,19 @@ export default {
               `CiteSlip is busy right now. Try again in ${global.retryAfter} seconds.`,
               global.retryAfter,
               'global',
+              CHAT_POLICY_HEADERS,
             )
           }
         }
 
-        return chatPost({ request, env })
+        const chatRes = await chatPost({ request, env })
+        return withHeaders(chatRes, {
+          ...CHAT_POLICY_HEADERS,
+          ...(minute.remaining !== null ? {
+            'X-RateLimit-Remaining': String(minute.remaining),
+            'X-RateLimit-Reset': String(minute.resetIn),
+          } : {}),
+        })
       }
 
       const apiCheck = await enforceLimit(env.API_READ_LIMITER, `api:${ip}`, 30, 60)

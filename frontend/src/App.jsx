@@ -16,6 +16,7 @@ import SettingsModal from './components/SettingsModal'
 import VoiceControl from './components/VoiceControl'
 import WorkspaceSidebar from './components/WorkspaceSidebar'
 import { useChatHistory } from './chatHistory'
+import { getQuotaSnapshot, recordChatAttempt } from './rateQuota'
 import {
   applySettings,
   DEFAULT_SETTINGS,
@@ -88,6 +89,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [rateLimit, setRateLimit] = useState(null)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
+  const [quota, setQuota] = useState(() => getQuotaSnapshot())
   const [voiceIssue, setVoiceIssue] = useState('')
   const [voice, setVoice] = useState({ state: 'Disconnected', active: false })
   const [audioBlocked, setAudioBlocked] = useState(false)
@@ -137,6 +139,14 @@ export default function App() {
     const timer = setInterval(update, 250)
     return () => clearInterval(timer)
   }, [rateLimit])
+
+  useEffect(() => {
+    if (!quota.isActive) return undefined
+    const timer = setInterval(() => {
+      setQuota(getQuotaSnapshot())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [quota.isActive])
 
   const triggerRateLimit = useCallback((failure) => {
     const wait = failure?.retryAfter > 0 ? failure.retryAfter : 10
@@ -445,15 +455,18 @@ export default function App() {
     textRequests.current.set(id, controller)
     setError('')
     setPending((previous) => [...previous, id])
+    setQuota(recordChatAttempt())
     addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question })
 
     ask(question, id, controller.signal)
       .then(({ answer, sources }) => {
+        setQuota(getQuotaSnapshot())
         if (textRequests.current.get(id) === controller) {
           addMessage(id, { id: crypto.randomUUID(), role: 'assistant', text: answer, sources })
         }
       })
       .catch((failure) => {
+        setQuota(getQuotaSnapshot())
         if (controller.signal.aborted || session.current !== id) return
         if (failure?.status === 429) triggerRateLimit(failure)
         else setError(failure.message)
@@ -797,6 +810,7 @@ export default function App() {
           <MessageInput
             blocked={busy || resetting}
             cooldownSeconds={cooldownSeconds}
+            quota={quota}
             onSend={send}
             revision={revision}
             mascotMood={mascotMood}

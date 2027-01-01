@@ -7,6 +7,7 @@ import {
   retrieveLocalExcerpts,
   uploadLocalDocument,
 } from './localLibrary'
+import { syncQuotaFromHeaders } from './rateQuota'
 
 export const IS_BROWSER_MODE = import.meta.env.VITE_STORAGE_MODE === 'browser'
 export const API_URL = IS_BROWSER_MODE
@@ -32,7 +33,8 @@ export class ApiError extends Error {
   }
 }
 
-async function parseResponse(response) {
+async function parseResponse(response, { trackQuota = false } = {}) {
+  if (trackQuota) syncQuotaFromHeaders(response.headers, response.status)
   let data = null
   try {
     data = await response.json()
@@ -58,7 +60,7 @@ async function parseResponse(response) {
   return data
 }
 
-async function request(path, body, signal) {
+async function request(path, body, signal, options) {
   let response
   try {
     response = await fetch(API_URL + path, {
@@ -77,7 +79,7 @@ async function request(path, body, signal) {
         : 'Could not reach the local backend. Check that it is running.',
     )
   }
-  return parseResponse(response)
+  return parseResponse(response, options)
 }
 
 export async function uploadDocument(file, signal) {
@@ -169,11 +171,11 @@ export async function ask(question, sessionId, signal) {
       question,
       excerpts,
       recent_conversation: recent,
-    }, signal)
+    }, signal, { trackQuota: true })
     pushBrowserTurn(sessionId, question, result.answer)
     return result
   }
-  return request('/chat', { question, session_id: sessionId }, signal)
+  return request('/chat', { question, session_id: sessionId }, signal, { trackQuota: true })
 }
 
 export async function resetSession(sessionId, signal) {

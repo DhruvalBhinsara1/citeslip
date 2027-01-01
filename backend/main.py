@@ -13,7 +13,7 @@ from urllib.parse import unquote
 from uuid import uuid4
 
 import aiohttp
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from groq import APIConnectionError, APIStatusError, AuthenticationError, RateLimitError
@@ -73,6 +73,19 @@ class SlidingWindowLimiter:
             bucket.append(now)
             return 0
 
+    def status(self, key: str) -> tuple[int, int]:
+        now = monotonic()
+        cutoff = now - self.window
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if not bucket:
+                return self.limit, int(self.window)
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            remaining = max(0, self.limit - len(bucket))
+            reset_in = max(1, ceil(bucket[0] + self.window - now)) if bucket else int(self.window)
+            return remaining, reset_in
+
 
 _CHAT_BURST_LIMITER = SlidingWindowLimiter(limit=6, window_seconds=10)
 _CHAT_MINUTE_LIMITER = SlidingWindowLimiter(limit=20, window_seconds=60)
@@ -95,7 +108,14 @@ def _enforce_rate_limit(request: Request, *checks: tuple[SlidingWindowLimiter, s
             raise HTTPException(
                 429,
                 f"Too many requests. Try again in {delay}.",
-                headers={"Retry-After": str(retry_after), "X-RateLimit-Scope": label},
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Scope": label,
+                    "X-RateLimit-Limit": str(limiter.limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(retry_after),
+                    "X-RateLimit-Window": str(int(limiter.window)),
+                },
             )
 
 
@@ -103,7 +123,18 @@ app = FastAPI(title="Voice RAG Assistant")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Filename"],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type", "X-Filename"],
+    expose_headers=[
+        "Retry-After",
+        "X-RateLimit-Scope",
+        "X-RateLimit-Limit",
+        "X-RateLimit-Remaining",
+        "X-RateLimit-Reset",
+        "X-RateLimit-Window",
+        "X-RateLimit-Burst-Limit",
+        "X-RateLimit-Burst-Window",
+    ],
 )
 logger = logging.getLogger(__name__)
 groq_retry_at = 0.0
@@ -290,13 +321,20 @@ def about(request: Request):
 
 
 @app.post("/chat")
-async def chat(body: ChatRequest, request: Request):
+async def chat(body: ChatRequest, request: Request, response: Response):
     global groq_retry_at
     _enforce_rate_limit(
         request,
-        (_CHAT_BURST_LIMITER, "chat-burst"),
-        (_CHAT_MINUTE_LIMITER, "chat-minute"),
+        (_CHAT_BURST_LIMITER, "burst"),
+        (_CHAT_MINUTE_LIMITER, "minute"),
     )
+    remaining, reset_in = _CHAT_MINUTE_LIMITER.status(f"minute:{_client_key(request)}")
+    response.headers["X-RateLimit-Limit"] = str(_CHAT_MINUTE_LIMITER.limit)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    response.headers["X-RateLimit-Reset"] = str(reset_in)
+    response.headers["X-RateLimit-Window"] = str(int(_CHAT_MINUTE_LIMITER.window))
+    response.headers["X-RateLimit-Burst-Limit"] = str(_CHAT_BURST_LIMITER.limit)
+    response.headers["X-RateLimit-Burst-Window"] = str(int(_CHAT_BURST_LIMITER.window))
     if not body.question.strip():
         raise HTTPException(422, "Enter a question.")
     require_groq()
