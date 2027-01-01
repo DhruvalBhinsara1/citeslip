@@ -1,0 +1,19 @@
+# CiteSlip
+
+> CiteSlip is a free, private, browser-local document and voice Q&A assistant built by Dhruval Bhinsara at SARIV.
+
+Users upload PDFs, PowerPoint decks (.pptx), Word documents (.docx), Apple Pages (.pages), OpenDocument files (.odt/.odp/.ods), Markdown, CSV/TSV, and code files. In the hosted web app, documents are parsed and indexed strictly inside the user's browser using IndexedDB; files are never uploaded to or stored on a server.
+
+## Key Features
+- Local-first document indexing in IndexedDB with zero server file storage
+- Grounded answers with clickable filename and page/slide citation pills
+- Side-by-side preview panel rendering PDFs, slides (with speaker notes), formatted Markdown/DOCX, tables, and a Raw source toggle
+- Text and voice interaction modes
+- Light and dark themes, Cmd+K / Ctrl+K command palette, customizable workspace settings
+- Transparent per-minute and burst rate-limit meters on shared free API capacity
+
+## Links
+- Live app: https://citeslip.ai-mcp-server.workers.dev/
+- Source code: https://github.com/DhruvalBhinsara1/citeslip
+- Studio (SARIV): https://sariv-web.vercel.app/
+- Creator portfolio: https://dhruvalbhinsara.vercel.app/

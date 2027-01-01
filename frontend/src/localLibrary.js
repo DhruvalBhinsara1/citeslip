@@ -195,8 +195,28 @@ async function extractPdfBytes(bytes) {
     for (let num = 1; num <= doc.numPages; num += 1) {
       const page = await doc.getPage(num)
       const content = await page.getTextContent()
-      const text = sanitizeText(content.items.map((item) => ('str' in item ? item.str : '')).join(' '))
+      const parts = []
+      let lastY = null
+      for (const item of content.items) {
+        if (!('str' in item)) continue
+        const str = item.str
+        const y = Array.isArray(item.transform) ? item.transform[5] : null
+        if (lastY != null && y != null && Math.abs(y - lastY) > 14 && parts.length) {
+          if (!parts[parts.length - 1].endsWith('\n')) parts.push('\n\n')
+        } else if (item.hasEOL) {
+          parts.push(str + '\n')
+          lastY = y
+          continue
+        } else if (parts.length && str && !parts[parts.length - 1].endsWith(' ') && !parts[parts.length - 1].endsWith('\n') && !str.startsWith(' ')) {
+          parts.push(' ')
+        }
+        parts.push(str)
+        if (y != null) lastY = y
+      }
+      const text = sanitizeText(parts.join(''))
+        .replace(/[ \t]+\n/g, '\n')
         .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
         .trim()
       if (text) pages.push({ page: num, text })
     }
@@ -204,6 +224,166 @@ async function extractPdfBytes(bytes) {
     await doc.destroy().catch(() => {})
   }
   return pages
+}
+
+function childByLocal(el, name) {
+  for (let i = 0; i < el.children.length; i += 1) {
+    if (el.children[i].localName === name) return el.children[i]
+  }
+  return null
+}
+
+function childrenByLocal(el, name) {
+  const out = []
+  for (let i = 0; i < el.children.length; i += 1) {
+    if (el.children[i].localName === name) out.push(el.children[i])
+  }
+  return out
+}
+
+function attrLocal(el, name) {
+  if (!el?.attributes) return ''
+  for (let i = 0; i < el.attributes.length; i += 1) {
+    const attr = el.attributes[i]
+    if (attr.localName === name || attr.name === name) return attr.value
+  }
+  return ''
+}
+
+function ooxmlFlagOn(rPr, name) {
+  if (!rPr) return false
+  const node = childByLocal(rPr, name)
+  if (!node) return false
+  const val = attrLocal(node, 'val').toLowerCase()
+  return val !== '0' && val !== 'false' && val !== 'off'
+}
+
+function wrapMarkdownRun(raw, bold, italic) {
+  if (!raw || !raw.trim()) return raw
+  const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/)
+  if (!match) return raw
+  const [, lead, core, trail] = match
+  if (bold && italic) return `${lead}***${core}***${trail}`
+  if (bold) return `${lead}**${core}**${trail}`
+  if (italic) return `${lead}*${core}*${trail}`
+  return raw
+}
+
+function formatMarkdownTable(rows) {
+  const clean = rows.filter((r) => r.some((cell) => cell.trim()))
+  if (!clean.length) return ''
+  const cols = Math.max(...clean.map((r) => r.length))
+  const pad = (r) => Array.from({ length: cols }, (_, i) => (r[i] || '').replace(/\|/g, '\\|').replace(/\n+/g, ' ').trim())
+  const header = pad(clean[0])
+  const sep = header.map(() => '---')
+  const body = clean.slice(1).map((r) => `| ${pad(r).join(' | ')} |`)
+  return [`| ${header.join(' | ')} |`, `| ${sep.join(' | ')} |`, ...body].join('\n')
+}
+
+function formatDocxParagraph(p) {
+  const pPr = childByLocal(p, 'pPr')
+  let headingLevel = 0
+  let isList = false
+  if (pPr) {
+    const pStyle = childByLocal(pPr, 'pStyle')
+    const styleVal = attrLocal(pStyle, 'val').toLowerCase()
+    if (styleVal === 'title') headingLevel = 1
+    else if (styleVal === 'subtitle') headingLevel = 2
+    else {
+      const hm = styleVal.match(/^(?:heading|head)\s*([1-6])$/)
+      if (hm) headingLevel = Math.min(4, Number(hm[1]))
+    }
+    if (childByLocal(pPr, 'numPr')) isList = true
+  }
+
+  let buf = ''
+  let pageBreak = false
+  const walkRunChildren = (node, bold, italic) => {
+    for (let i = 0; i < node.children.length; i += 1) {
+      const child = node.children[i]
+      const ln = child.localName
+      if (ln === 'r') {
+        const rPr = childByLocal(child, 'rPr')
+        const rb = bold || ooxmlFlagOn(rPr, 'b')
+        const ri = italic || ooxmlFlagOn(rPr, 'i')
+        let rText = ''
+        for (let j = 0; j < child.children.length; j += 1) {
+          const inner = child.children[j]
+          if (inner.localName === 't' && inner.textContent) rText += inner.textContent
+          else if (inner.localName === 'tab') rText += '\t'
+          else if (inner.localName === 'br') {
+            if (attrLocal(inner, 'type') === 'page') pageBreak = true
+            else rText += '\n'
+          }
+        }
+        buf += wrapMarkdownRun(rText, rb && !headingLevel, ri && !headingLevel)
+      } else if (ln === 'hyperlink' || ln === 'ins' || ln === 'smartTag' || ln === 'sdt' || ln === 'sdtContent') {
+        walkRunChildren(child, bold, italic)
+      }
+    }
+  }
+  walkRunChildren(p, false, false)
+
+  const line = buf.trim()
+  if (!line) return { text: '', pageBreak }
+  if (headingLevel > 0) {
+    const cleanHeading = line.replace(/\n+/g, ' ')
+    return { text: `${'#'.repeat(headingLevel)} ${cleanHeading}`, pageBreak, isBlock: true }
+  }
+  if (isList) {
+    return { text: `- ${line.replace(/\n+/g, ' ')}`, pageBreak, isList: true }
+  }
+  return { text: line, pageBreak }
+}
+
+function formatPptxParagraph(p, { isTitle = false, allowBullet = false } = {}) {
+  const pPr = childByLocal(p, 'pPr')
+  const lvl = Number(attrLocal(pPr, 'lvl') || 0)
+  const hasBuNone = Boolean(pPr && childByLocal(pPr, 'buNone'))
+  const hasExplicitBu = Boolean(pPr && (childByLocal(pPr, 'buChar') || childByLocal(pPr, 'buAutoNum')))
+  let buf = ''
+  for (let i = 0; i < p.children.length; i += 1) {
+    const child = p.children[i]
+    if (child.localName === 'r') {
+      const rPr = childByLocal(child, 'rPr')
+      const b = rPr ? attrLocal(rPr, 'b') === '1' || attrLocal(rPr, 'b') === 'true' : false
+      const it = rPr ? attrLocal(rPr, 'i') === '1' || attrLocal(rPr, 'i') === 'true' : false
+      const tNode = childByLocal(child, 't')
+      if (tNode?.textContent) buf += wrapMarkdownRun(tNode.textContent, b && !isTitle, it && !isTitle)
+    } else if (child.localName === 'br') {
+      buf += '\n'
+    } else if (child.localName === 'fld') {
+      const tNode = childByLocal(child, 't')
+      if (tNode?.textContent) buf += tNode.textContent
+    }
+  }
+  const text = buf.trim()
+  if (!text) return ''
+  if (isTitle) return `## ${text.replace(/\n+/g, ' ')}`
+  const shouldBullet = !hasBuNone && (hasExplicitBu || allowBullet || lvl > 0)
+  if (shouldBullet) return `- ${text.replace(/\n+/g, ' ')}`
+  return text
+}
+
+function extractDrawingTable(tbl) {
+  const rows = []
+  const trs = childrenByLocal(tbl, 'tr')
+  for (const tr of trs) {
+    const row = []
+    for (const tc of childrenByLocal(tr, 'tc')) {
+      const paras = []
+      const all = tc.getElementsByTagName('*')
+      for (let i = 0; i < all.length; i += 1) {
+        if (all[i].localName === 'p') {
+          const line = (all[i].textContent || '').trim()
+          if (line) paras.push(line)
+        }
+      }
+      row.push(paras.join(' '))
+    }
+    rows.push(row)
+  }
+  return formatMarkdownTable(rows)
 }
 
 function xmlParagraphs(xmlText, paraNames, textNames, breakNames = []) {
@@ -255,15 +435,57 @@ async function extractPptx(bytes) {
   })
   const pages = []
   const sorted = Array.from(slides.keys()).sort((a, b) => a - b)
+  const parser = new DOMParser()
   for (const num of sorted) {
     const xml = await slides.get(num).async('string')
-    const lines = xmlParagraphs(xml, ['p'], ['t'], ['br'])
+    const doc = parser.parseFromString(xml, 'application/xml')
+    const blocks = []
+    let sawTitle = false
+
+    const all = doc.getElementsByTagName('*')
+    for (let i = 0; i < all.length; i += 1) {
+      const el = all[i]
+      if (el.localName === 'tbl') {
+        const mdTable = extractDrawingTable(el)
+        if (mdTable) blocks.push(mdTable)
+      } else if (el.localName === 'sp') {
+        const nvSpPr = childByLocal(el, 'nvSpPr')
+        const nvPr = nvSpPr ? childByLocal(nvSpPr, 'nvPr') : null
+        const ph = nvPr ? childByLocal(nvPr, 'ph') : null
+        const phType = attrLocal(ph, 'type').toLowerCase()
+        const isTitleBox = phType === 'title' || phType === 'ctrtitle'
+        const isSubTitle = phType === 'subtitle'
+        const txBody = childByLocal(el, 'txBody')
+        if (!txBody) continue
+        const ps = childrenByLocal(txBody, 'p')
+        const shapeLines = []
+        for (const p of ps) {
+          const formatted = formatPptxParagraph(p, {
+            isTitle: isTitleBox && !sawTitle && shapeLines.length === 0,
+            allowBullet: !isTitleBox && !isSubTitle && ps.length > 1,
+          })
+          if (formatted) shapeLines.push(formatted)
+        }
+        if (shapeLines.length) {
+          if (isTitleBox) sawTitle = true
+          const joined = shapeLines.every((l) => l.startsWith('- '))
+            ? shapeLines.join('\n')
+            : shapeLines.join('\n\n')
+          blocks.push(joined)
+        }
+      }
+    }
+
     if (notes.has(num)) {
       const noteXml = await notes.get(num).async('string')
       const noteLines = xmlParagraphs(noteXml, ['p'], ['t'], ['br'])
-      if (noteLines.length) lines.push('\nSpeaker notes:\n' + noteLines.join('\n'))
+        .filter((l) => !/^\d+$/.test(l))
+      if (noteLines.length) {
+        blocks.push('---\n\n> **Speaker notes**\n> ' + noteLines.join('\n> '))
+      }
     }
-    const text = sanitizeText(lines.join('\n')).trim()
+
+    const text = sanitizeText(blocks.join('\n\n')).trim()
     if (text) pages.push({ page: num, text })
   }
   return pages
@@ -276,34 +498,138 @@ async function extractDocx(bytes) {
   const xml = await entry.async('string')
   const parser = new DOMParser()
   const doc = parser.parseFromString(xml, 'application/xml')
-  const sections = []
-  let current = []
-  const all = doc.getElementsByTagName('*')
-  for (let i = 0; i < all.length; i += 1) {
-    const el = all[i]
-    if (el.localName !== 'p') continue
-    let buf = ''
-    let pageBreak = false
-    const inner = el.getElementsByTagName('*')
-    for (let j = 0; j < inner.length; j += 1) {
-      const node = inner[j]
-      if (node.localName === 't' && node.textContent) buf += node.textContent
-      else if (node.localName === 'tab') buf += '\t'
-      else if (node.localName === 'br') {
-        const type = node.getAttribute('w:type') || node.getAttribute('type') || ''
-        if (type === 'page') pageBreak = true
-        else buf += '\n'
-      }
-    }
-    const line = buf.trim()
-    if (line) current.push(line)
-    if (pageBreak && current.length) {
-      sections.push(current.join('\n'))
-      current = []
+  const body = doc.getElementsByTagName('*')
+  let bodyEl = null
+  for (let i = 0; i < body.length; i += 1) {
+    if (body[i].localName === 'body') {
+      bodyEl = body[i]
+      break
     }
   }
-  if (current.length) sections.push(current.join('\n'))
+  if (!bodyEl) return []
+
+  const sections = []
+  let blocks = []
+  let listBuf = []
+  const flushList = () => {
+    if (listBuf.length) {
+      blocks.push(listBuf.join('\n'))
+      listBuf = []
+    }
+  }
+  const flushSection = () => {
+    flushList()
+    if (blocks.length) {
+      sections.push(blocks.join('\n\n'))
+      blocks = []
+    }
+  }
+
+  for (let i = 0; i < bodyEl.children.length; i += 1) {
+    const child = bodyEl.children[i]
+    if (child.localName === 'p') {
+      const { text, pageBreak, isList } = formatDocxParagraph(child)
+      if (text) {
+        if (isList) listBuf.push(text)
+        else {
+          flushList()
+          blocks.push(text)
+        }
+      }
+      if (pageBreak) flushSection()
+    } else if (child.localName === 'tbl') {
+      flushList()
+      const rows = []
+      for (const tr of childrenByLocal(child, 'tr')) {
+        const row = []
+        for (const tc of childrenByLocal(tr, 'tc')) {
+          const cellLines = []
+          for (const cp of childrenByLocal(tc, 'p')) {
+            const { text } = formatDocxParagraph(cp)
+            if (text) cellLines.push(text.replace(/^#{1,4}\s+/, '').replace(/^- /, ''))
+          }
+          row.push(cellLines.join(' '))
+        }
+        rows.push(row)
+      }
+      const mdTable = formatMarkdownTable(rows)
+      if (mdTable) blocks.push(mdTable)
+    }
+  }
+  flushSection()
   return splitTextToLogicalPages(sections.join('\f'))
+}
+
+function collectOdfBlocks(container, { slideMode = false } = {}) {
+  const blocks = []
+  let listBuf = []
+  let sawHeading = false
+  const flushList = () => {
+    if (listBuf.length) {
+      blocks.push(listBuf.join('\n'))
+      listBuf = []
+    }
+  }
+  const walk = (el) => {
+    for (let i = 0; i < el.children.length; i += 1) {
+      const child = el.children[i]
+      const ln = child.localName
+      if (ln === 'h') {
+        flushList()
+        const lvl = Math.min(4, Math.max(1, Number(attrLocal(child, 'outline-level') || 2)))
+        const txt = (child.textContent || '').trim().replace(/\s+/g, ' ')
+        if (txt) {
+          blocks.push(`${'#'.repeat(lvl)} ${txt}`)
+          sawHeading = true
+        }
+      } else if (ln === 'p') {
+        const txt = (child.textContent || '').trim()
+        if (!txt) continue
+        if (el.localName === 'list-item') {
+          listBuf.push(`- ${txt}`)
+        } else {
+          flushList()
+          if (slideMode && !sawHeading && blocks.length === 0 && txt.length <= 120) {
+            blocks.push(`## ${txt}`)
+            sawHeading = true
+          } else {
+            blocks.push(txt)
+          }
+        }
+      } else if (ln === 'list') {
+        walk(child)
+        flushList()
+      } else if (ln === 'table') {
+        flushList()
+        const rows = []
+        for (const tr of childrenByLocal(child, 'table-row')) {
+          const row = []
+          for (const tc of childrenByLocal(tr, 'table-cell')) {
+            row.push((tc.textContent || '').trim().replace(/\s+/g, ' '))
+          }
+          rows.push(row)
+        }
+        const mdTable = formatMarkdownTable(rows)
+        if (mdTable) blocks.push(mdTable)
+      } else if (ln === 'notes') {
+        flushList()
+        const noteLines = []
+        const inner = child.getElementsByTagName('*')
+        for (let j = 0; j < inner.length; j += 1) {
+          if (inner[j].localName === 'p') {
+            const t = (inner[j].textContent || '').trim()
+            if (t) noteLines.push(t)
+          }
+        }
+        if (noteLines.length) blocks.push('---\n\n> **Speaker notes**\n> ' + noteLines.join('\n> '))
+      } else if (ln === 'list-item' || ln === 'frame' || ln === 'text-box' || ln === 'text') {
+        walk(child)
+      }
+    }
+  }
+  walk(container)
+  flushList()
+  return blocks.join('\n\n')
 }
 
 async function extractOdf(bytes, ext) {
@@ -319,28 +645,20 @@ async function extractOdf(bytes, ext) {
     const all = doc.getElementsByTagName('*')
     for (let i = 0; i < all.length; i += 1) {
       if (all[i].localName !== 'page') continue
-      const lines = []
-      const inner = all[i].getElementsByTagName('*')
-      for (let j = 0; j < inner.length; j += 1) {
-        if (inner[j].localName === 'p') {
-          const txt = (inner[j].textContent || '').trim()
-          if (txt) lines.push(txt)
-        }
-      }
-      const text = sanitizeText(lines.join('\n')).trim()
+      const text = sanitizeText(collectOdfBlocks(all[i], { slideMode: true })).trim()
       if (text) pages.push({ page: num++, text })
     }
     return pages
   }
-  const lines = []
   const all = doc.getElementsByTagName('*')
+  let rootContainer = doc.documentElement
   for (let i = 0; i < all.length; i += 1) {
-    if (all[i].localName === 'p' || all[i].localName === 'h') {
-      const txt = (all[i].textContent || '').trim()
-      if (txt) lines.push(txt)
+    if (all[i].localName === 'text' || all[i].localName === 'spreadsheet') {
+      rootContainer = all[i]
+      break
     }
   }
-  return splitTextToLogicalPages(lines.join('\n'))
+  return splitTextToLogicalPages(collectOdfBlocks(rootContainer))
 }
 
 async function extractPagesApple(bytes) {

@@ -195,6 +195,176 @@ def _extract_pdf_reader(reader, display_name, document_id):
     return pages, failures
 
 
+def _child_local(elem, name):
+    for child in elem:
+        if _local_tag(child.tag) == name:
+            return child
+    return None
+
+
+def _children_local(elem, name):
+    return [child for child in elem if _local_tag(child.tag) == name]
+
+
+def _attr_local(elem, name):
+    if elem is None:
+        return ""
+    for k, v in elem.attrib.items():
+        if _local_tag(k) == name:
+            return v
+    return ""
+
+
+def _ooxml_flag_on(rpr, name):
+    if rpr is None:
+        return False
+    node = _child_local(rpr, name)
+    if node is None:
+        return False
+    return _attr_local(node, "val").lower() not in {"0", "false", "off"}
+
+
+def _wrap_md_run(raw, bold, italic):
+    if not raw or not raw.strip():
+        return raw
+    m = re.match(r"^(\s*)([\s\S]*?)(\s*)$", raw)
+    if not m:
+        return raw
+    lead, core, trail = m.groups()
+    if bold and italic:
+        return f"{lead}***{core}***{trail}"
+    if bold:
+        return f"{lead}**{core}**{trail}"
+    if italic:
+        return f"{lead}*{core}*{trail}"
+    return raw
+
+
+def _format_md_table(rows):
+    clean = [r for r in rows if any(cell.strip() for cell in r)]
+    if not clean:
+        return ""
+    cols = max(len(r) for r in clean)
+
+    def _pad(row):
+        return [
+            re.sub(r"\n+", " ", row[i] if i < len(row) else "").replace("|", "\\|").strip()
+            for i in range(cols)
+        ]
+
+    header = _pad(clean[0])
+    sep = ["---"] * cols
+    body = [f"| {' | '.join(_pad(r))} |" for r in clean[1:]]
+    return "\n".join([f"| {' | '.join(header)} |", f"| {' | '.join(sep)} |", *body])
+
+
+def _format_docx_paragraph(p):
+    ppr = _child_local(p, "pPr")
+    heading_level = 0
+    is_list = False
+    if ppr is not None:
+        pstyle = _child_local(ppr, "pStyle")
+        style_val = _attr_local(pstyle, "val").lower()
+        if style_val == "title":
+            heading_level = 1
+        elif style_val == "subtitle":
+            heading_level = 2
+        else:
+            hm = re.match(r"^(?:heading|head)\s*([1-6])$", style_val)
+            if hm:
+                heading_level = min(4, int(hm.group(1)))
+        if _child_local(ppr, "numPr") is not None:
+            is_list = True
+
+    buf = []
+    page_break = False
+
+    def _walk(node, bold=False, italic=False):
+        nonlocal page_break
+        for child in node:
+            tag = _local_tag(child.tag)
+            if tag == "r":
+                rpr = _child_local(child, "rPr")
+                rb = bold or _ooxml_flag_on(rpr, "b")
+                ri = italic or _ooxml_flag_on(rpr, "i")
+                parts = []
+                for inner in child:
+                    itag = _local_tag(inner.tag)
+                    if itag == "t" and inner.text:
+                        parts.append(inner.text)
+                    elif itag == "tab":
+                        parts.append("\t")
+                    elif itag == "br":
+                        if _attr_local(inner, "type") == "page":
+                            page_break = True
+                        else:
+                            parts.append("\n")
+                buf.append(_wrap_md_run("".join(parts), rb and not heading_level, ri and not heading_level))
+            elif tag in {"hyperlink", "ins", "smartTag", "sdt", "sdtContent"}:
+                _walk(child, bold, italic)
+
+    _walk(p)
+    line = "".join(buf).strip()
+    if not line:
+        return "", page_break, False
+    collapsed = re.sub(r"\s+", " ", line)
+    if heading_level > 0:
+        return f"{'#' * heading_level} {collapsed}", page_break, False
+    if is_list:
+        return f"- {collapsed}", page_break, True
+    return line, page_break, False
+
+
+def _format_pptx_paragraph(p, is_title=False, allow_bullet=False):
+    ppr = _child_local(p, "pPr")
+    lvl = int(_attr_local(ppr, "lvl") or 0) if ppr is not None else 0
+    has_bu_none = ppr is not None and _child_local(ppr, "buNone") is not None
+    has_explicit_bu = ppr is not None and (
+        _child_local(ppr, "buChar") is not None or _child_local(ppr, "buAutoNum") is not None
+    )
+    buf = []
+    for child in p:
+        tag = _local_tag(child.tag)
+        if tag == "r":
+            rpr = _child_local(child, "rPr")
+            b = _attr_local(rpr, "b").lower() in {"1", "true"}
+            it = _attr_local(rpr, "i").lower() in {"1", "true"}
+            tnode = _child_local(child, "t")
+            if tnode is not None and tnode.text:
+                buf.append(_wrap_md_run(tnode.text, b and not is_title, it and not is_title))
+        elif tag == "br":
+            buf.append("\n")
+        elif tag == "fld":
+            tnode = _child_local(child, "t")
+            if tnode is not None and tnode.text:
+                buf.append(tnode.text)
+    text = "".join(buf).strip()
+    if not text:
+        return ""
+    collapsed = re.sub(r"\s+", " ", text)
+    if is_title:
+        return f"## {collapsed}"
+    if not has_bu_none and (has_explicit_bu or allow_bullet or lvl > 0):
+        return f"- {collapsed}"
+    return text
+
+
+def _extract_drawing_table(tbl):
+    rows = []
+    for tr in _children_local(tbl, "tr"):
+        row = []
+        for tc in _children_local(tr, "tc"):
+            paras = []
+            for elem in tc.iter():
+                if _local_tag(elem.tag) == "p":
+                    txt = "".join(elem.itertext()).strip()
+                    if txt:
+                        paras.append(txt)
+            row.append(" ".join(paras))
+        rows.append(row)
+    return _format_md_table(rows)
+
+
 def _extract_pptx(path, display_name, document_id):
     pages = []
     failures = 0
@@ -216,15 +386,48 @@ def _extract_pptx(path, display_name, document_id):
         for number in sorted(slides):
             try:
                 slide_bytes = _safe_read_zip_member(zf, slides[number], budget)
-                lines = _xml_paragraphs(slide_bytes, {"p"}, {"t"}, {"br"})
-                note_lines = []
+                root = ET.fromstring(slide_bytes)
+                blocks = []
+                saw_title = False
+                for elem in root.iter():
+                    tag = _local_tag(elem.tag)
+                    if tag == "tbl":
+                        md_table = _extract_drawing_table(elem)
+                        if md_table:
+                            blocks.append(md_table)
+                    elif tag == "sp":
+                        nvsp = _child_local(elem, "nvSpPr")
+                        nvpr = _child_local(nvsp, "nvPr") if nvsp is not None else None
+                        ph = _child_local(nvpr, "ph") if nvpr is not None else None
+                        ph_type = _attr_local(ph, "type").lower()
+                        is_title_box = ph_type in {"title", "ctrtitle"}
+                        is_subtitle = ph_type == "subtitle"
+                        txbody = _child_local(elem, "txBody")
+                        if txbody is None:
+                            continue
+                        ps = _children_local(txbody, "p")
+                        shape_lines = []
+                        for p in ps:
+                            formatted = _format_pptx_paragraph(
+                                p,
+                                is_title=is_title_box and not saw_title and not shape_lines,
+                                allow_bullet=not is_title_box and not is_subtitle and len(ps) > 1,
+                            )
+                            if formatted:
+                                shape_lines.append(formatted)
+                        if shape_lines:
+                            if is_title_box:
+                                saw_title = True
+                            if all(line.startswith("- ") for line in shape_lines):
+                                blocks.append("\n".join(shape_lines))
+                            else:
+                                blocks.append("\n\n".join(shape_lines))
                 if number in notes:
                     note_bytes = _safe_read_zip_member(zf, notes[number], budget)
-                    note_lines = _xml_paragraphs(note_bytes, {"p"}, {"t"}, {"br"})
-                content_parts = list(lines)
-                if note_lines:
-                    content_parts.append("\nSpeaker notes:\n" + "\n".join(note_lines))
-                content = sanitize_text("\n".join(content_parts)).strip()
+                    note_lines = [line for line in _xml_paragraphs(note_bytes, {"p"}, {"t"}, {"br"}) if not line.isdigit()]
+                    if note_lines:
+                        blocks.append("---\n\n> **Speaker notes**\n> " + "\n> ".join(note_lines))
+                content = sanitize_text("\n\n".join(blocks)).strip()
             except Exception as exc:
                 failures += 1
                 print(f"  Slide {number} unreadable: {exc}", flush=True)
@@ -242,35 +445,118 @@ def _extract_docx(path, display_name, document_id):
         info = zf.getinfo("word/document.xml")
         xml_bytes = _safe_read_zip_member(zf, info, budget)
     root = ET.fromstring(xml_bytes)
-    chunks = []
-    current = []
-    for elem in root.iter():
-        tag = _local_tag(elem.tag)
+    body = _child_local(root, "body")
+    if body is None:
+        return [], 0
+    sections = []
+    blocks = []
+    list_buf = []
+
+    def _flush_list():
+        if list_buf:
+            blocks.append("\n".join(list_buf))
+            list_buf.clear()
+
+    def _flush_section():
+        _flush_list()
+        if blocks:
+            sections.append("\n\n".join(blocks))
+            blocks.clear()
+
+    for child in body:
+        tag = _local_tag(child.tag)
         if tag == "p":
-            buf = []
-            page_break = False
-            for child in elem.iter():
-                ctag = _local_tag(child.tag)
-                if ctag == "t" and child.text:
-                    buf.append(child.text)
-                elif ctag == "tab":
-                    buf.append("\t")
-                elif ctag == "br":
-                    br_type = next((v for k, v in child.attrib.items() if _local_tag(k) == "type"), "")
-                    if br_type == "page":
-                        page_break = True
+            text, page_break, is_list = _format_docx_paragraph(child)
+            if text:
+                if is_list:
+                    list_buf.append(text)
+                else:
+                    _flush_list()
+                    blocks.append(text)
+            if page_break:
+                _flush_section()
+        elif tag == "tbl":
+            _flush_list()
+            rows = []
+            for tr in _children_local(child, "tr"):
+                row = []
+                for tc in _children_local(tr, "tc"):
+                    cell_lines = []
+                    for cp in _children_local(tc, "p"):
+                        text, _, _ = _format_docx_paragraph(cp)
+                        if text:
+                            cell_lines.append(re.sub(r"^(?:#{1,4}\s+|- )", "", text))
+                    row.append(" ".join(cell_lines))
+                rows.append(row)
+            md_table = _format_md_table(rows)
+            if md_table:
+                blocks.append(md_table)
+    _flush_section()
+    return _chunk_text_to_pages("\f".join(sections), display_name, document_id), 0
+
+
+def _collect_odf_blocks(container, slide_mode=False):
+    blocks = []
+    list_buf = []
+    saw_heading = False
+
+    def _flush_list():
+        if list_buf:
+            blocks.append("\n".join(list_buf))
+            list_buf.clear()
+
+    def _walk(el):
+        nonlocal saw_heading
+        parent_tag = _local_tag(el.tag)
+        for child in el:
+            ln = _local_tag(child.tag)
+            if ln == "h":
+                _flush_list()
+                try:
+                    lvl = min(4, max(1, int(_attr_local(child, "outline-level") or 2)))
+                except ValueError:
+                    lvl = 2
+                txt = re.sub(r"\s+", " ", "".join(child.itertext())).strip()
+                if txt:
+                    blocks.append(f"{'#' * lvl} {txt}")
+                    saw_heading = True
+            elif ln == "p":
+                txt = "".join(child.itertext()).strip()
+                if not txt:
+                    continue
+                if parent_tag == "list-item":
+                    list_buf.append(f"- {txt}")
+                else:
+                    _flush_list()
+                    if slide_mode and not saw_heading and not blocks and len(txt) <= 120:
+                        blocks.append(f"## {txt}")
+                        saw_heading = True
                     else:
-                        buf.append("\n")
-            line = "".join(buf).strip()
-            if line:
-                current.append(line)
-            if page_break and current:
-                chunks.append("\n".join(current))
-                current = []
-    if current:
-        chunks.append("\n".join(current))
-    combined = "\f".join(chunks)
-    return _chunk_text_to_pages(combined, display_name, document_id), 0
+                        blocks.append(txt)
+            elif ln == "list":
+                _walk(child)
+                _flush_list()
+            elif ln == "table":
+                _flush_list()
+                rows = []
+                for tr in _children_local(child, "table-row"):
+                    row = [re.sub(r"\s+", " ", "".join(tc.itertext())).strip() for tc in _children_local(tr, "table-cell")]
+                    rows.append(row)
+                md_table = _format_md_table(rows)
+                if md_table:
+                    blocks.append(md_table)
+            elif ln == "notes":
+                _flush_list()
+                note_lines = ["".join(n.itertext()).strip() for n in child.iter() if _local_tag(n.tag) == "p"]
+                note_lines = [n for n in note_lines if n]
+                if note_lines:
+                    blocks.append("---\n\n> **Speaker notes**\n> " + "\n> ".join(note_lines))
+            elif ln in {"list-item", "frame", "text-box", "text"}:
+                _walk(child)
+
+    _walk(container)
+    _flush_list()
+    return "\n\n".join(blocks)
 
 
 def _extract_odf(path, display_name, document_id, suffix):
@@ -284,26 +570,19 @@ def _extract_odf(path, display_name, document_id, suffix):
         number = 1
         for elem in root.iter():
             if _local_tag(elem.tag) == "page":
-                lines = []
-                for child in elem.iter():
-                    if _local_tag(child.tag) == "p":
-                        txt = "".join(t for t in child.itertext()).strip()
-                        if txt:
-                            lines.append(txt)
-                content = sanitize_text("\n".join(lines)).strip()
+                content = sanitize_text(_collect_odf_blocks(elem, slide_mode=True)).strip()
                 if content:
                     pages.append(Document(page_content=content, metadata={
                         "filename": display_name, "page": number, "document_id": document_id,
                     }))
                     number += 1
         return pages, 0
-    lines = []
+    container = root
     for elem in root.iter():
-        if _local_tag(elem.tag) in {"p", "h"}:
-            txt = "".join(elem.itertext()).strip()
-            if txt:
-                lines.append(txt)
-    return _chunk_text_to_pages("\n".join(lines), display_name, document_id), 0
+        if _local_tag(elem.tag) in {"text", "spreadsheet"}:
+            container = elem
+            break
+    return _chunk_text_to_pages(_collect_odf_blocks(container), display_name, document_id), 0
 
 
 def _extract_pages_apple(path, display_name, document_id):

@@ -1,19 +1,143 @@
-import { useEffect, useRef, useState } from 'react'
-import { Download, ExternalLink, FileText, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Code2, Download, ExternalLink, Eye, FileText, X } from 'lucide-react'
 import { getDocumentText, IS_BROWSER_MODE, resolveDocumentPreviewUrl } from '../api'
+import MarkdownText from './MarkdownText'
 import { DocPreviewSkeleton } from './Skeleton'
+
+const CODE_EXTENSIONS = new Set([
+  '.py', '.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs',
+  '.css', '.scss', '.sql', '.sh', '.bash', '.zsh',
+  '.java', '.c', '.cpp', '.cc', '.h', '.hpp',
+  '.go', '.rs', '.rb', '.php', '.swift', '.kt', '.r',
+  '.json', '.jsonl', '.yaml', '.yml', '.xml', '.ini', '.toml', '.cfg', '.conf',
+  '.tex', '.bib', '.log',
+])
+const TABLE_EXTENSIONS = new Set(['.csv', '.tsv'])
+const SLIDE_EXTENSIONS = new Set(['.pptx', '.odp'])
+const MARKDOWN_EXTENSIONS = new Set([
+  '.md', '.markdown', '.mdx', '.rst', '.txt', '.docx', '.pptx',
+  '.pages', '.odt', '.odp', '.ods', '.rtf', '.html', '.htm',
+])
+
+const MAX_TABLE_ROWS = 200
+
+function fileExt(name) {
+  const s = String(name || '')
+  const idx = s.lastIndexOf('.')
+  return idx >= 0 ? s.slice(idx).toLowerCase() : ''
+}
+
+function parseDelimited(text, delimiter) {
+  const rows = []
+  let row = []
+  let cell = ''
+  let inQuotes = false
+  const src = String(text || '').replace(/\r\n?/g, '\n')
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i]
+    if (inQuotes) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cell += '"'
+        i += 1
+      } else if (ch === '"') {
+        inQuotes = false
+      } else {
+        cell += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === delimiter) {
+      row.push(cell.trim())
+      cell = ''
+    } else if (ch === '\n') {
+      row.push(cell.trim())
+      if (row.some(Boolean)) rows.push(row)
+      row = []
+      cell = ''
+    } else {
+      cell += ch
+    }
+  }
+  row.push(cell.trim())
+  if (row.some(Boolean)) rows.push(row)
+  return rows
+}
+
+function formatCode(text, ext) {
+  if (ext === '.json') {
+    try {
+      return JSON.stringify(JSON.parse(text), null, 2)
+    } catch {
+      return text
+    }
+  }
+  return text
+}
+
+function DelimitedPreview({ text, ext }) {
+  const { header, body, truncated } = useMemo(() => {
+    const delimiter = ext === '.tsv' ? '\t' : ','
+    const rows = parseDelimited(text, delimiter)
+    if (!rows.length) return { header: [], body: [], truncated: 0 }
+    const colCount = Math.max(...rows.slice(0, MAX_TABLE_ROWS + 1).map((r) => r.length))
+    const pad = (r) => Array.from({ length: colCount }, (_, i) => r[i] ?? '')
+    const limited = rows.slice(1, MAX_TABLE_ROWS + 1).map(pad)
+    return {
+      header: pad(rows[0]),
+      body: limited,
+      truncated: Math.max(0, rows.length - 1 - MAX_TABLE_ROWS),
+    }
+  }, [text, ext])
+
+  if (!header.length) return <p className="doc-text-status">Empty table.</p>
+
+  return (
+    <div className="doc-table-preview">
+      <div className="md-table-wrap">
+        <table className="md-table">
+          <thead>
+            <tr>
+              {header.map((col, idx) => (
+                <th key={`th-${idx}`}>{col || `Col ${idx + 1}`}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((row, rIdx) => (
+              <tr key={`tr-${rIdx}`}>
+                {row.map((cell, cIdx) => (
+                  <td key={`td-${rIdx}-${cIdx}`}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {truncated > 0 && (
+        <p className="doc-table-note">Showing first {MAX_TABLE_ROWS} rows ({truncated} more hidden in preview).</p>
+      )}
+    </div>
+  )
+}
 
 export default function DocPreview({ doc, onClose }) {
   const [textPreview, setTextPreview] = useState({ loading: false, pages: [], error: '' })
   const [fileUrl, setFileUrl] = useState({ url: '', error: '' })
   const [pdfLoaded, setPdfLoaded] = useState(false)
+  const [rawMode, setRawMode] = useState(false)
   const bodyRef = useRef(null)
-  const isPdf = Boolean(doc?.filename?.toLowerCase().endsWith('.pdf'))
-  const isPptx = Boolean(doc?.filename?.toLowerCase().endsWith('.pptx') || doc?.filename?.toLowerCase().endsWith('.odp'))
+
+  const ext = fileExt(doc?.filename)
+  const isPdf = ext === '.pdf'
+  const isSlide = SLIDE_EXTENSIONS.has(ext)
+  const isTable = TABLE_EXTENSIONS.has(ext)
+  const isCode = CODE_EXTENSIONS.has(ext)
+  const canRenderFormatted = !isPdf && (MARKDOWN_EXTENSIONS.has(ext) || isTable || !isCode)
   const iframeKey = `${doc?.filename ?? ''}:${doc?.page ?? ''}:${doc?.nonce ?? 0}`
 
   useEffect(() => {
     setPdfLoaded(false)
+    setRawMode(false)
   }, [iframeKey])
 
   useEffect(() => {
@@ -76,7 +200,8 @@ export default function DocPreview({ doc, onClose }) {
   }, [doc, isPdf, textPreview.pages])
 
   if (!doc) return null
-  const unitLabel = isPptx ? 'Slide' : 'Page'
+  const unitLabel = isSlide ? 'Slide' : 'Page'
+  const showFormatted = canRenderFormatted && !rawMode
 
   return (
     <>
@@ -86,9 +211,21 @@ export default function DocPreview({ doc, onClose }) {
           <div className="doc-preview-title">
             <FileText size={16} aria-hidden="true" />
             <span title={doc.filename}>{doc.filename}</span>
-            {doc.page != null && <em className="doc-preview-page">{isPptx ? `s. ${doc.page}` : `p. ${doc.page}`}</em>}
+            {doc.page != null && <em className="doc-preview-page">{isSlide ? `s. ${doc.page}` : `p. ${doc.page}`}</em>}
           </div>
           <div className="doc-preview-actions">
+            {canRenderFormatted && (
+              <button
+                type="button"
+                className={`doc-mode-toggle${rawMode ? ' is-raw' : ''}`}
+                aria-label={rawMode ? 'Switch to rendered document view' : 'Switch to raw text view'}
+                title={rawMode ? 'Rendered view' : 'Raw source'}
+                onClick={() => setRawMode((prev) => !prev)}
+              >
+                {rawMode ? <Eye size={13} aria-hidden="true" /> : <Code2 size={13} aria-hidden="true" />}
+                <span>{rawMode ? 'Rendered' : 'Raw'}</span>
+              </button>
+            )}
             {fileUrl.url && (
               <a
                 href={fileUrl.url}
@@ -143,10 +280,25 @@ export default function DocPreview({ doc, onClose }) {
                 <section
                   key={page}
                   data-preview-page={page}
-                  className={`doc-text-page${doc.page === page ? ' is-target' : ''}`}
+                  className={`doc-text-page${isSlide ? ' is-slide' : ''}${doc.page === page ? ' is-target' : ''}`}
                 >
-                  <div className="doc-text-page-label">{unitLabel} {page}</div>
-                  <pre>{text}</pre>
+                  <div className="doc-text-page-label">
+                    <span>{unitLabel} {page}</span>
+                    {ext && <span className="doc-text-page-ext">{ext.slice(1).toUpperCase()}</span>}
+                  </div>
+                  {showFormatted ? (
+                    isTable ? (
+                      <DelimitedPreview text={text} ext={ext} />
+                    ) : (
+                      <div className="doc-rendered">
+                        <MarkdownText text={text} />
+                      </div>
+                    )
+                  ) : isCode && !rawMode ? (
+                    <pre className="doc-code-view"><code>{formatCode(text, ext)}</code></pre>
+                  ) : (
+                    <pre className="doc-raw-view">{text}</pre>
+                  )}
                 </section>
               ))}
             </div>
