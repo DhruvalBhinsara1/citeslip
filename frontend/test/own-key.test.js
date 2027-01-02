@@ -222,3 +222,10 @@ test('a visitor\u2019s own key follows the chosen length', async () => {
   }
   assert.deepEqual([await passages('short'), await passages('long'), await passages(undefined)], [4, 10, 6])
 })
+
+test('a made-up source number is dropped, and an answer with only made-up ones is refused', async () => {
+  const answer = async (evidence) => (await withFetch(() => says(JSON.stringify({ answer: 'Blue', evidence })), () =>
+    askWithOwnKey(own, { question: 'Colour?', excerpts: [page, { ...page, page: 4 }] }))).result
+  assert.deepEqual(await answer([1, 13, 2, 0, '1', 14]), { answer: 'Blue', sources: [{ filename: 'Notes.pdf', page: 3 }, { filename: 'Notes.pdf', page: 4 }] })
+  for (const fake of [[13], [0, -1], ['1'], []]) assert.match((await answer(fake)).answer, /^I couldn't find that/)
+})
