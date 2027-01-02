@@ -9,7 +9,7 @@
   },
   {
     "title": "How to use chat",
-    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to search your files, recent chats, quick actions, and 50 example questions. Cmd/Ctrl+, opens Settings, where you can change the font size, spacing and width, add your own AI key and MCP servers, and export your chats. CiteSlip has a free daily number of questions that everyone shares. With your own key from Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service, your own limits apply, and connected MCP servers can help with answers. CiteSlip asks before it uses a tool."
+    "body": "Type a question and press Enter (or Cmd/Ctrl+Enter if you change it in Settings). Press Cmd/Ctrl+K to search your files, recent chats, quick actions, and 50 example questions. Cmd/Ctrl+, opens Settings, where you can change the font size, spacing and width, add your own AI key and MCP servers, and export your chats. The button next to the paperclip opens a slider for short, medium, or long answers. Long answers use more of the document and more of your limit: a short answer uses 1 of your 15 a minute, a medium one 2, and a long one 3. Fewer long answers fit in the day too. CiteSlip has a free daily number of questions that everyone shares. With your own key from Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service, your own limits apply, and connected MCP servers can help with answers. CiteSlip asks before it uses a tool."
   },
   {
     "title": "How to use voice",

@@ -14,8 +14,8 @@ export default function VoiceControl({ state, active, blocked, start, stop, fini
           <Square size={13} /> {finish ? 'Stop' : 'End voice'}
         </button>
       ) : (
-        <button type="button" className="voice-button" onClick={start} disabled={blocked}>
-          <Mic size={15} /> Start voice
+        <button type="button" className="voice-button" onClick={start} disabled={blocked} aria-label="Start voice" title="Start voice">
+          <Mic size={15} /> <span className="voice-word">Start voice</span>
         </button>
       )}
       {showState && (

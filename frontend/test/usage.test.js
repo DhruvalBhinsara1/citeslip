@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker from '../worker/index.js'
 import { renderUsage, usageMood } from '../worker/admin.js'
-import { readUsage, recordUsage, seconds } from '../worker/usage.js'
+import { readLeft, readUsage, recordUsage, seconds } from '../worker/usage.js'
 
 // The part of Cloudflare D1 the Worker uses, on a real SQLite database.
 function openDb() {
@@ -240,10 +240,10 @@ test('questions a minute follow the tighter of Groq’s two limits', async () =>
 test('visitors can see what is left, and nothing else', async (t) => {
   t.mock.method(console, 'error', () => {})
   const env = { USAGE_DB: openDb() }
-  assert.deepEqual(await (await visit(env, '/api/limits')).json(), { limit: null, left: null, nextIn: null, refill: null })
+  assert.deepEqual(await (await visit(env, '/api/limits')).json(), { limit: null, left: null, nextIn: null, refill: null, byLength: null })
   await recordUsage(env.USAGE_DB, answered({ headers: limits(40) }))
   const seen = await (await visit(env, '/api/limits')).json()
-  assert.deepEqual([Object.keys(seen).sort(), seen.limit, seen.left], [['left', 'limit', 'nextIn', 'refill'], 1000, 40])
+  assert.deepEqual([Object.keys(seen).sort(), seen.limit, seen.left], [['byLength', 'left', 'limit', 'nextIn', 'refill'], 1000, 40])
   assert.equal((await visit({ USAGE_DB: { prepare() { throw new Error('down') } } }, '/api/limits')).status, 503)
 })
 
@@ -251,4 +251,43 @@ test('the model name is escaped', async () => {
   const db = openDb()
   await recordUsage(db, answered({ model: '<script>x</script>' }), NOON)
   assert.doesNotMatch(renderUsage(await readUsage(db, 200000, NOON)), /<script>/)
+})
+
+test('longer answers leave fewer for the day, and never more than Groq has left', async () => {
+  const env = { USAGE_DB: openDb() }
+  const hundred = (left) => new Headers({ 'x-ratelimit-limit-requests': '100', 'x-ratelimit-remaining-requests': String(left), 'x-ratelimit-reset-requests': '1m' })
+  await recordUsage(env.USAGE_DB, answered({ headers: hundred(90), usage: { total_tokens: 50000 } }))
+  const { byLength } = await readLeft(env)
+  assert.deepEqual(byLength, { short: { left: 90, limit: 100 }, medium: { left: 75, limit: 100 }, long: { left: 50, limit: 66 } })
+  await recordUsage(env.USAGE_DB, answered({ headers: hundred(3), usage: { total_tokens: 1 } }))
+  assert.deepEqual(Object.values((await readLeft(env)).byLength).map((l) => l.left), [3, 3, 3])
+  await recordUsage(env.USAGE_DB, answered({ headers: hundred(3), usage: { total_tokens: 500000 } }))
+  assert.deepEqual(Object.values((await readLeft(env)).byLength).map((l) => l.left), [0, 0, 0])
+})
+
+test('a longer answer costs more of the minute, and what is charged is what is answered', async () => {
+  const excerpts = Array.from({ length: 20 }, (_, i) => ({ filename: 'a.pdf', page: i + 1, text: `passage ${i}` }))
+  const run = async (query, body = {}, room = 15) => {
+    let used = 0
+    let sent = null
+    const real = globalThis.fetch
+    globalThis.fetch = async (_url, init) => { sent = JSON.parse(init.body); return groqAnswer() }
+    try {
+      const res = await worker.fetch(new Request(`https://x.test/api/chat${query}`, {
+        method: 'POST', headers: { 'CF-Connecting-IP': `192.0.2.${Math.ceil(Math.random() * 250)}` }, body: JSON.stringify({ question: 'Why?', excerpts, ...body }),
+      }), { GROQ_API_KEY: 'k', CHAT_MINUTE_LIMITER: { limit: async () => ({ success: (used += 1) <= room }) } }, { waitUntil() {} })
+      return { status: res.status, used, max: sent?.max_tokens, passages: sent?.messages[1].content.match(/<excerpt id=/g).length, detail: (await res.json()).detail }
+    } finally { globalThis.fetch = real }
+  }
+  const of = ({ used, max, passages }) => [used, max, passages]
+  assert.deepEqual(of(await run('?length=short')), [1, 750, 4])
+  assert.deepEqual(of(await run('?length=medium')), [2, 1300, 6])
+  assert.deepEqual(of(await run('?length=long')), [3, 2400, 10])
+  for (const odd of ['', '?length=', '?length=endless', '?length=constructor', '?length=short&length=long']) {
+    assert.ok([1, 2].includes((await run(odd)).used), odd)
+  }
+  assert.deepEqual(of(await run('?length=short', { length: 'long', max_tokens: 9999 })), [1, 750, 4])
+  const refused = await run('?length=long', {}, 2)
+  assert.deepEqual([refused.status, refused.max], [429, undefined])
+  assert.match(refused.detail, /Shorter answers use less/)
 })

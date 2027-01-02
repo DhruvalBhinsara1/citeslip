@@ -5,6 +5,7 @@ import { createLocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
 import { ask, deleteDocument, fetchSpeech, getSampleFile, getSharedLimits, getVoiceToken, IS_BROWSER_MODE, listDocuments, resetSession, SAMPLE_NAME, transcribe, uploadDocument } from './api'
 import { readAloud, recordQuestion, unlockSpeech } from './voice'
 import ToolApproval from './components/ToolApproval'
+import { LENGTHS } from '../shared/answer.js'
 import { createMcpClient } from './mcp'
 import { loadOwnKey, OWN_KEY_STORAGE, saveOwnKey } from './ownKey'
 import About from './components/About'
@@ -549,12 +550,14 @@ export default function App() {
     setError('')
     setPending((previous) => [...previous, id])
     const own = ownKey?.active ? ownKey : null
-    if (!own) setQuota(recordChatAttempt())
+    // A short answer is easier to listen to, and the day's free voice lasts longer. The local backend has one length.
+    const length = spoken || !IS_BROWSER_MODE ? 'short' : settings.answerLength
+    if (!own) setQuota(recordChatAttempt(LENGTHS[length].cost))
     addMessage(id, { id: crypto.randomUUID(), role: 'user', text: question, voice: spoken })
 
     const answering = own
-      ? readyServers().then((servers) => ask(question, id, controller.signal, { own, servers, approve: approveTool, onStage: setToolStage }))
-      : ask(question, id, controller.signal)
+      ? readyServers().then((servers) => ask(question, id, controller.signal, { own, length, servers, approve: approveTool, onStage: setToolStage }))
+      : ask(question, id, controller.signal, { length })
     answering
       .then(({ answer, sources }) => {
         setQuota(getQuotaSnapshot())
@@ -956,6 +959,8 @@ export default function App() {
             ownKey={ownKey}
             onUseFree={() => changeOwnKey({ ...ownKey, active: false })}
             onOpenKeySettings={() => openSettings('ai')}
+            answerLength={IS_BROWSER_MODE ? settings.answerLength : 'short'}
+            onAnswerLength={IS_BROWSER_MODE ? (answerLength) => setSettings((prev) => ({ ...prev, answerLength })) : undefined}
             onSend={send}
             revision={revision}
             mascotMood={mascotMood}

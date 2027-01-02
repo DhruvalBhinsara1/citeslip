@@ -193,15 +193,15 @@ async function gatherFromTools(own, context, servers, { approve, onStage, signal
   return found
 }
 
-export async function askWithOwnKey(own, { question, excerpts: raw, recent }, { servers = [], approve, onStage, signal } = {}) {
+export async function askWithOwnKey(own, { question, excerpts: raw, recent, length }, { servers = [], approve, onStage, signal } = {}) {
   const text = sanitizeText(question).trim()
   const canned = cannedReply(text)
   if (canned) return canned
-  let excerpts = cleanExcerpts(raw)
+  let excerpts = cleanExcerpts(raw, length)
   if (servers.length) {
     excerpts = [...excerpts, ...await gatherFromTools(own, buildContext(text, excerpts, recent), servers, { approve, onStage, signal })]
   }
   if (!excerpts.length) return { answer: FALLBACK, sources: [] }
-  const message = await complete(own, { messages: buildMessages(text, excerpts, recent), response_format: { type: 'json_object' } }, signal)
+  const message = await complete(own, { messages: buildMessages(text, excerpts, recent, length), response_format: { type: 'json_object' } }, signal)
   return decodeAnswer(jsonPart(message.content), excerpts)
 }

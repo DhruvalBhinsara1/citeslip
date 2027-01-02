@@ -817,11 +817,11 @@ function tokenize(text) {
     .filter((tok) => tok.length >= 2 && !STOPWORDS.has(tok))
 }
 
-function rankChunksBm25(query, candidates) {
+function rankChunksBm25(query, candidates, count) {
   if (!candidates.length) return []
   const qTokens = tokenize(query)
   const qPhrase = sanitizeText(query).toLowerCase().trim()
-  if (!qTokens.length) return candidates.slice(0, 4)
+  if (!qTokens.length) return candidates.slice(0, count)
 
   const docCount = candidates.length
   const docLens = candidates.map((c) => c.tokens.length || 1)
@@ -857,10 +857,10 @@ function rankChunksBm25(query, candidates) {
 
   scored.sort((a, b) => b.score - a.score)
   const positive = scored.filter((item) => item.score > 0)
-  return (positive.length ? positive : scored).slice(0, 4)
+  return (positive.length ? positive : scored).slice(0, count)
 }
 
-export async function retrieveLocalExcerpts(question, recentConversation = []) {
+export async function retrieveLocalExcerpts(question, recentConversation = [], count = 4) {
   const lastQ = recentConversation.length ? recentConversation[recentConversation.length - 1][0] : ''
   const isFollowUp = recentConversation.length > 0 && FOLLOW_UP_RE.test(question)
   const includeGuide = ABOUT_APP_RE.test(question) || (isFollowUp && ABOUT_APP_RE.test(lastQ))
@@ -895,7 +895,7 @@ export async function retrieveLocalExcerpts(question, recentConversation = []) {
     }
   }
 
-  return rankChunksBm25(query, candidates).map(({ filename, page, section, text }) => ({
+  return rankChunksBm25(query, candidates, count).map(({ filename, page, section, text }) => ({
     filename,
     ...(section ? { section } : { page }),
     text,

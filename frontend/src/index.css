@@ -3861,6 +3861,58 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); out
   .quota-popover { right: -52px; width: min(300px, calc(100vw - 40px)); }
 }
 
+/* Answer length: a slider with three stops */
+.length-wrap { position: relative; display: inline-flex; }
+.length-popover { right: auto; left: 0; }
+.length-popover .length-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.length-name b { font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
+.length-name span { font-size: 13px; font-weight: 500; color: var(--secondary); text-align: right; }
+.length-track {
+  --thumb: 28px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin-top: 16px;
+  padding: 0 calc(var(--thumb) / 2 - 3px);
+  border-radius: 18px;
+  background: var(--elevated);
+  overflow: hidden;
+}
+.length-track::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(36px + var(--at) * (100% - 36px));
+  border-radius: 18px;
+  background: var(--sun);
+}
+.length-track i { position: relative; width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: currentColor; opacity: 0.28; }
+.length-track input {
+  position: absolute;
+  inset: 0;
+  width: calc(100% - 8px);
+  height: 100%;
+  margin: 0 4px;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 18px;
+}
+.length-track input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 4px rgba(26, 22, 20, 0.35); }
+.length-track input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 4px rgba(26, 22, 20, 0.35); }
+.length-track input:focus-visible { outline: none; }
+.length-track:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.length-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; font-weight: 500; color: var(--secondary); }
+.length-popover small + small { margin-top: 4px; }
+@media (max-width: 480px) {
+  .length-popover { right: auto; left: -48px; width: min(300px, calc(100vw - 56px)); }
+  .length-wrap svg { display: none; }
+  .voice-word { display: none; }
+}
+
 /* Home: the promise on the left, the proof on the right */
 .is-empty .welcome-copy { max-width: 46ch; }
 .welcome-copy mark { white-space: nowrap; }

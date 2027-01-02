@@ -1,3 +1,5 @@
+import { cleanLength, DEFAULT_LENGTH } from '../shared/answer.js'
+
 export const SETTINGS_STORAGE_KEY = 'citeslip:settings'
 export const MCP_STORAGE_KEY = 'citeslip:mcp-servers'
 export const SIDEBAR_STORAGE_KEY = 'citeslip:sidebar-open'
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS = {
   enterToSend: true,
   autoScrollLong: true,
   showShortcuts: true,
+  answerLength: DEFAULT_LENGTH,
   voice: 'mascot',
   deviceVoice: '',
 }
@@ -88,6 +91,7 @@ function sanitizeSettings(raw) {
     enterToSend: typeof raw.enterToSend === 'boolean' ? raw.enterToSend : DEFAULT_SETTINGS.enterToSend,
     autoScrollLong: typeof raw.autoScrollLong === 'boolean' ? raw.autoScrollLong : DEFAULT_SETTINGS.autoScrollLong,
     showShortcuts: typeof raw.showShortcuts === 'boolean' ? raw.showShortcuts : DEFAULT_SETTINGS.showShortcuts,
+    answerLength: cleanLength(raw.answerLength),
     voice: VOICES.has(raw.voice) ? raw.voice : DEFAULT_SETTINGS.voice,
     deviceVoice: typeof raw.deviceVoice === 'string' ? raw.deviceVoice.slice(0, 200) : '',
   }

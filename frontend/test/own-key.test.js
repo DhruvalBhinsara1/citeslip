@@ -213,3 +213,12 @@ test('a huge reply is cut off', async () => {
     relayMcp(new Request(RELAY, { method: 'POST', body: JSON.stringify({ url: 'https://t.example.com', message: { jsonrpc: '2.0', id: 1, method: 'tools/list' } }) }), new URL(RELAY)))
   assert.equal(result.status, 502)
 })
+
+test('a visitor\u2019s own key follows the chosen length', async () => {
+  const excerpts = Array.from({ length: 12 }, (_, i) => ({ ...page, page: i + 1 }))
+  const passages = async (length) => {
+    const { calls } = await withFetch(() => says('{"answer":"Blue","evidence":[1]}'), () => askWithOwnKey(own, { question: 'Colour?', excerpts, length }))
+    return calls[0].body.messages[1].content.match(/<excerpt id=/g).length
+  }
+  assert.deepEqual([await passages('short'), await passages('long'), await passages(undefined)], [4, 10, 6])
+})

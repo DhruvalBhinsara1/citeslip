@@ -1,4 +1,5 @@
 import { onRequestPost as chatPost } from '../functions/api/chat.js'
+import { cleanLength, LENGTHS } from '../shared/answer.js'
 import { onRequestGet as healthGet } from '../functions/api/health.js'
 import { adminRoute } from './admin.js'
 import { relayMcp } from './mcpRelay.js'
@@ -156,10 +157,17 @@ export default {
           )
         }
 
-        const minute = await enforceLimit(env.CHAT_MINUTE_LIMITER, `chat-min:${ip}`, 15, 60)
+        // A longer answer takes more of the visitor's minute. The address is the only place the length
+        // is given, so what is charged is always what is answered.
+        const { cost } = LENGTHS[cleanLength(url.searchParams.get('length'))]
+        let minute
+        for (let used = 0; used < cost; used += 1) {
+          minute = await enforceLimit(env.CHAT_MINUTE_LIMITER, `chat-min:${ip}`, 15, 60)
+          if (!minute.success) break
+        }
         if (!minute.success) {
           return rateLimited(
-            `Rate limit reached (15 questions/minute). Try again in ${minute.retryAfter} seconds.`,
+            `You've used this minute's limit${cost > 1 ? '. Shorter answers use less of it' : ''}. Try again in ${minute.retryAfter} seconds.`,
             minute.retryAfter,
             'minute',
             { ...CHAT_POLICY_HEADERS, 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': String(minute.retryAfter) },

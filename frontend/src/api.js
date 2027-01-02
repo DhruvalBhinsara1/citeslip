@@ -1,3 +1,4 @@
+import { cleanLength, LENGTHS } from '../shared/answer.js'
 import {
   deleteLocalDocument,
   getLocalAbout,
@@ -185,13 +186,14 @@ export async function getAbout(signal) {
   return request('/about', null, signal)
 }
 
-export async function ask(question, sessionId, signal, { own, ...tools } = {}) {
+export async function ask(question, sessionId, signal, { own, length: wanted, ...tools } = {}) {
   if (IS_BROWSER_MODE) {
+    const length = cleanLength(wanted)
     const recent = browserHistory.get(sessionId) || []
-    const excerpts = await retrieveLocalExcerpts(question, recent)
+    const excerpts = await retrieveLocalExcerpts(question, recent, LENGTHS[length].excerpts)
     const result = own
-      ? await askWithOwnKey(own, { question, excerpts, recent }, { ...tools, signal })
-      : await request('/api/chat', {
+      ? await askWithOwnKey(own, { question, excerpts, recent, length }, { ...tools, signal })
+      : await request(`/api/chat?length=${length}`, {
         question,
         excerpts,
         recent_conversation: recent,

@@ -26,6 +26,8 @@ Reading across long PDFs, slide decks, and study notes is slow, and answers with
 
 In the hosted app, **uploaded files stay inside your own browser's `IndexedDB`**. The Cloudflare Worker stores zero files and zero transcripts. It keeps only usage totals for the site's own Groq key (questions and tokens per half hour), with no questions, IP addresses, or visitor IDs. The owner sees them at `/admin`, which stays off until the `ADMIN_PASSWORD` secret is set.
 
+**Short, medium, or long answers.** A slider in the question box sets the length. Longer answers read more passages from your files and use more of the limit: 1, 2, or 3 of a visitor's 15 a minute. The daily number left changes with the length you pick.
+
 **Your own AI key and MCP servers (optional).** The hosted app is free and shares a daily number of questions. In Settings, anyone can add a key for Groq, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras, Together, or another OpenAI-compatible service. Calls go straight from the browser to that service, so the key never reaches CiteSlip. With a key, answers can also use remote MCP servers, and CiteSlip shows what a tool would receive and asks before running it. Servers that refuse web pages are reached through a small relay (`/api/mcp`) that only passes MCP messages and stores nothing.
 
 ## Features

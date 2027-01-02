@@ -11,7 +11,7 @@ function readState() {
     if (!raw) return emptyState()
     const parsed = JSON.parse(raw)
     return {
-      hits: Array.isArray(parsed.hits) ? parsed.hits.filter((t) => Number.isFinite(t)) : [],
+      hits: Array.isArray(parsed.hits) ? parsed.hits.filter((hit) => Number.isFinite(hit?.at) && Number.isFinite(hit?.cost)) : [],
       limit: Number.isFinite(parsed.limit) && parsed.limit > 0 ? parsed.limit : DEFAULT_MINUTE_LIMIT,
       windowSec: Number.isFinite(parsed.windowSec) && parsed.windowSec > 0 ? parsed.windowSec : DEFAULT_MINUTE_WINDOW,
       burstLimit: Number.isFinite(parsed.burstLimit) && parsed.burstLimit > 0 ? parsed.burstLimit : DEFAULT_BURST_LIMIT,
@@ -51,7 +51,7 @@ function writeState(state) {
 function prune(state, now = Date.now()) {
   const maxWindowMs = Math.max(state.windowSec, state.burstWindowSec) * 1000
   const cutoff = now - maxWindowMs
-  state.hits = state.hits.filter((t) => t > cutoff)
+  state.hits = state.hits.filter((hit) => hit.at > cutoff)
   if (state.serverResetAt && state.serverResetAt <= now) {
     state.serverRemaining = null
     state.serverResetAt = 0
@@ -67,12 +67,12 @@ export function getQuotaSnapshot(now = Date.now()) {
   const minuteCutoff = now - state.windowSec * 1000
   const burstCutoff = now - state.burstWindowSec * 1000
 
-  const minuteHits = state.hits.filter((t) => t > minuteCutoff)
-  const burstHits = state.hits.filter((t) => t > burstCutoff)
+  const minuteHits = state.hits.filter((hit) => hit.at > minuteCutoff)
+  const burstHits = state.hits.filter((hit) => hit.at > burstCutoff)
 
-  let remaining = Math.max(0, state.limit - minuteHits.length)
+  let remaining = Math.max(0, state.limit - minuteHits.reduce((sum, hit) => sum + hit.cost, 0))
   let resetIn = minuteHits.length
-    ? Math.max(1, Math.ceil((minuteHits[0] + state.windowSec * 1000 - now) / 1000))
+    ? Math.max(1, Math.ceil((minuteHits[0].at + state.windowSec * 1000 - now) / 1000))
     : 0
 
   if (state.serverRemaining !== null && state.serverResetAt > now) {
@@ -82,7 +82,7 @@ export function getQuotaSnapshot(now = Date.now()) {
 
   const burstRemaining = Math.max(0, state.burstLimit - burstHits.length)
   const burstResetIn = burstHits.length
-    ? Math.max(1, Math.ceil((burstHits[0] + state.burstWindowSec * 1000 - now) / 1000))
+    ? Math.max(1, Math.ceil((burstHits[0].at + state.burstWindowSec * 1000 - now) / 1000))
     : 0
 
   const blockedIn = state.blockedUntil > now ? Math.ceil((state.blockedUntil - now) / 1000) : 0
@@ -103,12 +103,13 @@ export function getQuotaSnapshot(now = Date.now()) {
   }
 }
 
-export function recordChatAttempt() {
+// A longer answer costs more of the minute, just as the server counts it.
+export function recordChatAttempt(cost = 1) {
   const now = Date.now()
   const state = prune(readState(), now)
-  state.hits.push(now)
+  state.hits.push({ at: now, cost })
   if (state.serverRemaining !== null) {
-    state.serverRemaining = Math.max(0, state.serverRemaining - 1)
+    state.serverRemaining = Math.max(0, state.serverRemaining - cost)
   }
   writeState(state)
   return getQuotaSnapshot(now)

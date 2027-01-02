@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Paperclip } from 'lucide-react'
 import PixelMascot from './PixelMascot'
+import LengthSlider from './LengthSlider'
 import QuotaMeter from './QuotaMeter'
 
 const MAX_LENGTH = 2000
@@ -23,6 +24,8 @@ export default function MessageInput({
   ownKey = null,
   onUseFree,
   onOpenKeySettings,
+  answerLength,
+  onAnswerLength,
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -118,6 +121,7 @@ export default function MessageInput({
                 <Paperclip size={16} aria-hidden="true" />
               </button>
             )}
+            {onAnswerLength && <LengthSlider length={answerLength} onChange={onAnswerLength} shared={shared} perMinute={quota?.limit} ownKey={ownKey} />}
             {voice}
           </div>
           <div className="composer-send-group">
@@ -126,7 +130,7 @@ export default function MessageInput({
                 {text.length} / {MAX_LENGTH}
               </span>
             )}
-            {quota && <QuotaMeter quota={quota} shared={shared} cooldownSeconds={cooldownSeconds} onOpen={onQuotaOpen} ownKey={ownKey} onUseFree={onUseFree} onOpenKeySettings={onOpenKeySettings} />}
+            {quota && <QuotaMeter quota={quota} shared={shared} cooldownSeconds={cooldownSeconds} onOpen={onQuotaOpen} ownKey={ownKey} onUseFree={onUseFree} onOpenKeySettings={onOpenKeySettings} length={answerLength} />}
             {showShortcuts && (
               <kbd className="keycap-hint" aria-hidden="true">
                 {enterToSend ? '↵' : '⌘↵'}

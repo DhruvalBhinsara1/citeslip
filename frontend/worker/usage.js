@@ -1,5 +1,7 @@
 // Counts what CiteSlip's own Groq key uses. Stores totals, never user data.
 
+import { LENGTHS } from '../shared/answer.js'
+
 const SLOT = 1800
 export const HOUR = 3600
 export const DAY = 86400
@@ -105,9 +107,15 @@ export const tokensPerDay = (env) => count(env.GROQ_TOKENS_PER_DAY) || 200000
 export async function readLeft(env, now = Date.now()) {
   const at = Math.floor(now / 1000)
   const [day, limits] = (await env.USAGE_DB.batch(leftQueries(env.USAGE_DB, at))).map((r) => r.results[0])
-  if (!limits) return { limit: null, left: null, nextIn: null, refill: null }
-  const u = workOutLeft(day, limits, tokensPerDay(env), at)
-  return { limit: limits.requests_limit, left: u.questionsLeft ?? u.requestsLeft, nextIn: u.nextIn, refill: Math.round(u.refill) }
+  if (!limits) return { limit: null, left: null, nextIn: null, refill: null, byLength: null }
+  const perDay = tokensPerDay(env)
+  const u = workOutLeft(day, limits, perDay, at)
+  // Every answer is one request, but a longer one uses more tokens, so fewer of them fit in a day.
+  const byLength = Object.fromEntries(Object.entries(LENGTHS).map(([name, { tokens }]) => [name, {
+    left: Math.min(u.requestsLeft, Math.floor(u.tokensLeft / tokens)),
+    limit: Math.min(limits.requests_limit, Math.floor(perDay / tokens)),
+  }]))
+  return { limit: limits.requests_limit, left: u.questionsLeft ?? u.requestsLeft, nextIn: u.nextIn, refill: Math.round(u.refill), byLength }
 }
 
 export async function readUsage(db, tokensPerDay, now = Date.now()) {

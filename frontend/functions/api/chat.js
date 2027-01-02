@@ -1,7 +1,7 @@
 // Stateless Cloudflare Pages Function for CiteSlip.
 // ZERO files, documents, or transcripts are ever stored on the server.
 // Only the matched excerpts + current question are forwarded to Groq over HTTPS.
-import { buildMessages, cannedReply, cleanExcerpts, decodeAnswer, FALLBACK, sanitizeText } from '../../shared/answer.js'
+import { buildMessages, cannedReply, cleanExcerpts, cleanLength, decodeAnswer, FALLBACK, LENGTHS, sanitizeText } from '../../shared/answer.js'
 
 const MAX_BODY_BYTES = 65536
 
@@ -43,7 +43,8 @@ export async function onRequestPost({ request, env, onGroq }) {
   const canned = cannedReply(question)
   if (canned) return jsonResponse(canned)
 
-  const excerpts = cleanExcerpts(body?.excerpts)
+  const length = cleanLength(new URL(request.url).searchParams.get('length'))
+  const excerpts = cleanExcerpts(body?.excerpts, length)
   if (!excerpts.length) {
     return jsonResponse({ answer: FALLBACK, sources: [] })
   }
@@ -57,9 +58,9 @@ export async function onRequestPost({ request, env, onGroq }) {
   const groqBody = {
     model,
     temperature: 0.1,
-    max_tokens: 750,
+    max_tokens: LENGTHS[length].maxTokens,
     response_format: { type: 'json_object' },
-    messages: buildMessages(question, excerpts, body?.recent_conversation),
+    messages: buildMessages(question, excerpts, body?.recent_conversation, length),
   }
   if (model.startsWith('openai/gpt-oss-')) {
     groqBody.reasoning_effort = 'low'
