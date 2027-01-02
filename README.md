@@ -12,9 +12,9 @@
 
 <br />
 
-<img src="docs/assets/demo-rag.gif" alt="CiteSlip demo: add the sample PDF, ask a question by voice, open the cited page beside the chat, and switch to dark mode" width="100%" />
+<img src="docs/assets/demo-rag.gif" alt="CiteSlip demo: add the sample PDF, drag the answer length slider to Long, ask a question, and open the cited page beside the answer" width="100%" />
 
-<p><sub>Recorded on the live site, <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a>, with its built-in sample PDF. The question is asked out loud, and the mascot reads the answer back.</sub></p>
+<p><sub>Recorded on the live site, <a href="https://citeslip.ai-mcp-server.workers.dev">citeslip.ai-mcp-server.workers.dev</a>, with its built-in sample PDF. The slider sets how long the answer is. Questions can be spoken too, and the mascot reads the answer back.</sub></p>
 
 </div>
 
